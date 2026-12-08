@@ -81,7 +81,9 @@ public final class ChannelMessenger {
             final String discordText = ChatFormat
                     .applyDiscord(channel.texts.discordFormat.get(String.class), senderName, affixes)
                     .replace("%message%", message);
-            DiscordBridge.send(plugin, channel.discord.channelId, channel.discord.embedTitle,
+            final String formatEmbedTitle = ChatFormat
+                    .applyDiscord(channel.discord.embedTitle.get(String.class), senderName, affixes);
+            DiscordBridge.send(plugin, channel.discord.channelId, formatEmbedTitle,
                     channel.discord.embedColor, discordText);
         }
 

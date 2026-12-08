@@ -41,7 +41,8 @@ public final class StaffNotifier {
         }
 
         if (DiscordBridge.isActive(staff.settings.discordModule) && discordToggle.get(Boolean.class)) {
-            DiscordBridge.send(plugin, staff.discord.channelId, staff.discord.embedTitle, staff.discord.embedColor,
+            DiscordBridge.send(plugin, staff.discord.channelId,
+                    ChatFormat.applyDiscord(staff.discord.embedTitle.get(String.class), subject.getName(), affixes), staff.discord.embedColor,
                     ChatFormat.applyDiscord(discordFormat.get(String.class), subject.getName(), affixes));
         }
     }

@@ -21,14 +21,14 @@ public final class DiscordBridge {
         return SpigotDiscordConfig.DISCORD_ENABLED.get(Boolean.class) && moduleToggle.get(Boolean.class);
     }
 
-    public static void send(CleanStaffChat plugin, SpigotDiscordConfig channelId, SpigotDiscordConfig embedTitle, SpigotDiscordConfig embedColor, String text) {
+    public static void send(CleanStaffChat plugin, SpigotDiscordConfig channelId, String embedTitle, SpigotDiscordConfig embedColor, String text) {
         final JDA jda = plugin.getJda();
         if (jda == null) return;
         final TextChannel channel = jda.getTextChannelById(channelId.get(String.class));
         if (channel == null) return;
         if (SpigotDiscordConfig.USE_EMBED.get(Boolean.class)) {
             final EmbedBuilder embed = new EmbedBuilder();
-            embed.setTitle(embedTitle.get(String.class), null);
+            embed.setTitle(embedTitle, null);
             embed.setDescription(text);
             embed.setColor(parseColor(embedColor.get(String.class)));
             embed.setFooter(SpigotDiscordConfig.EMBEDS_FOOTER.get(String.class), null);

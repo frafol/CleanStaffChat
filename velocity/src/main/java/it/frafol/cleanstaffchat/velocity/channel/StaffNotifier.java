@@ -65,7 +65,12 @@ public final class StaffNotifier {
                     .replace("%usersuffix%", Placeholder.stripToDiscord(affixes.suffix()))
                     .replace("%serverbefore%", before)
                     .replace("%server%", server);
-            DiscordBridge.send(staff.discord.channelId, staff.discord.embedTitle, staff.discord.embedColor, text);
+            final String formatEmbedTitle = staff.discord.embedTitle.get(String.class)
+                    .replace("%user%", name)
+                    .replace("%userprefix%", Placeholder.stripToDiscord(affixes.prefix()))
+                    .replace("%usersuffix%", Placeholder.stripToDiscord(affixes.suffix()))
+                    .replace("%server%", server);
+            DiscordBridge.send(staff.discord.channelId, formatEmbedTitle, staff.discord.embedColor, text);
         }
     }
 }

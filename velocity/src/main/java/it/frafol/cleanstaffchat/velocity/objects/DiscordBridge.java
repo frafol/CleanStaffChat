@@ -23,14 +23,14 @@ public final class DiscordBridge {
         return CleanStaffChat.getInstance().getJda() == null ? null : CleanStaffChat.getInstance().getJda().JdaWorker();
     }
 
-    public static void send(VelocityDiscordConfig channelId, VelocityDiscordConfig embedTitle, VelocityDiscordConfig embedColor, String text) {
+    public static void send(VelocityDiscordConfig channelId, String embedTitle, VelocityDiscordConfig embedColor, String text) {
         final JDA jda = jda();
         if (jda == null) return;
         final TextChannel channel = jda.getTextChannelById(channelId.get(String.class));
         if (channel == null) return;
         if (VelocityDiscordConfig.USE_EMBED.get(Boolean.class)) {
             final EmbedBuilder embed = new EmbedBuilder();
-            embed.setTitle(embedTitle.get(String.class), null);
+            embed.setTitle(embedTitle, null);
             embed.setDescription(text);
             embed.setColor(parseColor(embedColor.get(String.class)));
             embed.setFooter(VelocityDiscordConfig.EMBEDS_FOOTER.get(String.class), null);

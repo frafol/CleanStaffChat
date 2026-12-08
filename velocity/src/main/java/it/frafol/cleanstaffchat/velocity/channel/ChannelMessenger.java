@@ -113,7 +113,12 @@ public final class ChannelMessenger {
                     .replace("%usersuffix%", Placeholder.stripToDiscord(affixes.suffix()))
                     .replace("%message%", message)
                     .replace("%server%", server);
-            DiscordBridge.send(channel.discord.channelId, channel.discord.embedTitle, channel.discord.embedColor, discordText);
+            final String formatEmbedTitle = channel.discord.embedTitle.get(String.class)
+                    .replace("%user%", senderName)
+                    .replace("%userprefix%", Placeholder.stripToDiscord(affixes.prefix()))
+                    .replace("%usersuffix%", Placeholder.stripToDiscord(affixes.suffix()))
+                    .replace("%server%", server);
+            DiscordBridge.send(channel.discord.channelId, formatEmbedTitle, channel.discord.embedColor, discordText);
         }
     }
 

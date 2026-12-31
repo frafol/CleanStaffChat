@@ -57,7 +57,7 @@ public class StaffListCommand extends Command {
 
             List<UUID> list = Lists.newArrayList();
 
-            if (BungeeRedis.REDIS_ENABLE.get(Boolean.class)) {
+            if (isRedisAvailable()) {
                 list = handleRedis();
             } else {
                 for (ProxiedPlayer players : plugin.getProxy().getPlayers()) {
@@ -94,7 +94,8 @@ public class StaffListCommand extends Command {
                         User user = api.getUserManager().getUser(uuid);
                         if (user == null) continue;
                         Group group = api.getGroupManager().getGroup(groups);
-                        if (user.getInheritedGroups(QueryOptions.builder(QueryMode.CONTEXTUAL).build()).contains(group)) {
+                        if (!sortedList.contains(uuid)
+                                && user.getInheritedGroups(QueryOptions.builder(QueryMode.CONTEXTUAL).build()).contains(group)) {
                             sortedList.add(user.getUniqueId());
                         }
                     }
@@ -126,15 +127,16 @@ public class StaffListCommand extends Command {
                         return 0;
                     }
 
-                    return Integer.compare(group1.getWeight().getAsInt(), group2.getWeight().getAsInt());
+                    return Integer.compare(group2.getWeight().getAsInt(), group1.getWeight().getAsInt());
                 });
             }
 
-            if (BungeeRedis.REDIS_ENABLE.get(Boolean.class)) {
+            if (isRedisAvailable()) {
                 sendRedisUsers(sender, list, api);
             } else for (UUID uuids : list) {
 
                 ProxiedPlayer players = plugin.getProxy().getPlayer(uuids);
+                if (players == null) continue;
                 User user = api.getUserManager().getUser(uuids);
 
                 if (user == null) {
@@ -215,13 +217,17 @@ public class StaffListCommand extends Command {
         }
 
         if (BungeeConfig.SORTING_LIST_ENABLE.get(Boolean.class)) {
+            // Only the already filtered online players (show/bypass/vanish applied above),
+            // each at most once even if they belong to several listed groups.
             List<UUID> sortedList = new ArrayList<>();
             for (String groups : BungeeConfig.SORTING_LIST.getStringList()) {
-                for (me.TechsCode.UltraPermissions.storage.objects.User user : api.getUsers()) {
-                    Optional<me.TechsCode.UltraPermissions.storage.objects.Group> group = api.getGroups().name(groups);
-                    if (group.isPresent() && user.getActiveGroups().contains(group.get())) {
-                        sortedList.add(user.getUuid());
-                    }
+                Optional<me.TechsCode.UltraPermissions.storage.objects.Group> group = api.getGroups().name(groups);
+                if (group.isEmpty()) continue;
+                for (UUID uuid : list) {
+                    if (sortedList.contains(uuid)) continue;
+                    if (api.getUsers().uuid(uuid).isEmpty()) continue;
+                    me.TechsCode.UltraPermissions.storage.objects.User user = api.getUsers().uuid(uuid).get();
+                    if (user.getActiveGroups().contains(group.get())) sortedList.add(uuid);
                 }
             }
             list.removeAll(sortedList);
@@ -233,8 +239,8 @@ public class StaffListCommand extends Command {
                 if (api.getUsers().uuid(o2).isEmpty()) return 0;
                 me.TechsCode.UltraPermissions.storage.objects.User user1 = api.getUsers().uuid(o1).get();
                 me.TechsCode.UltraPermissions.storage.objects.User user2 = api.getUsers().uuid(o2).get();
-                me.TechsCode.UltraPermissions.storage.objects.Group group1 = user1.getActiveGroups().bestToWorst().get(1);
-                me.TechsCode.UltraPermissions.storage.objects.Group group2 = user2.getActiveGroups().bestToWorst().get(1);
+                me.TechsCode.UltraPermissions.storage.objects.Group group1 = bestGroup(user1);
+                me.TechsCode.UltraPermissions.storage.objects.Group group2 = bestGroup(user2);
                 if (group1 == null || group2 == null) return 0;
                 return Integer.compare(group1.getPriority(), group2.getPriority());
             });
@@ -242,13 +248,14 @@ public class StaffListCommand extends Command {
 
         for (UUID uuids : list) {
             ProxiedPlayer players = plugin.getProxy().getPlayer(uuids);
+            if (players == null) continue;
             if (api.getUsers().uuid(players.getUniqueId()).isEmpty()) continue;
             me.TechsCode.UltraPermissions.storage.objects.User user = api.getUsers().uuid(players.getUniqueId()).get();
             String prefix = "";
             String suffix = "";
             if (user.getPrefix().isPresent()) prefix = user.getPrefix().get();
             if (user.getSuffix().isPresent()) suffix = user.getSuffix().get();
-            me.TechsCode.UltraPermissions.storage.objects.Group group = user.getActiveGroups().bestToWorst().get(1);
+            me.TechsCode.UltraPermissions.storage.objects.Group group = bestGroup(user);
             String isAFK = "";
             if (PlayerCache.getAfk().contains(uuids)) isAFK = BungeeMessages.STAFFLIST_AFK.get(String.class);
             if (group == null || group.getName() == null) {
@@ -280,6 +287,19 @@ public class StaffListCommand extends Command {
         sender.sendMessage(TextComponent.fromLegacy(BungeeMessages.LIST_FOOTER.color()
                 .replace("%prefix%", BungeeMessages.PREFIX.color())
                 .replace("%online%", String.valueOf(list.size()))));
+    }
+
+    private boolean isRedisAvailable() {
+        return BungeeRedis.REDIS_ENABLE.get(Boolean.class)
+                && plugin.getProxy().getPluginManager().getPlugin("RedisBungee") != null
+                && RedisBungeeAPI.getRedisBungeeApi() != null;
+    }
+
+    private static me.TechsCode.UltraPermissions.storage.objects.Group bestGroup(
+            me.TechsCode.UltraPermissions.storage.objects.User user) {
+        final java.util.List<me.TechsCode.UltraPermissions.storage.objects.Group> groups =
+                user.getActiveGroups().bestToWorst();
+        return groups.isEmpty() ? null : groups.get(0);
     }
 
     private void sendRedisUsers(CommandSender sender, List<UUID> list, LuckPerms api) {

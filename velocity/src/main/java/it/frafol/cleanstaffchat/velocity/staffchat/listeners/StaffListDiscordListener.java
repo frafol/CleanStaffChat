@@ -42,8 +42,10 @@ public class StaffListDiscordListener extends ListenerAdapter {
         if (PLUGIN.getConfigTextFile() == null || PLUGIN.getMessagesTextFile() == null) return;
         if (!event.getMessage().getContentDisplay().equalsIgnoreCase("/stafflist")) return;
         if (instance.getServer().getPluginManager().getPlugin("luckperms").isEmpty()) return;
-        if (VelocityDiscordConfig.STAFFLIST_CHANNEL_ID.get(String.class).equalsIgnoreCase("none")) return;
-        if (!event.getChannel().getId().equalsIgnoreCase(VelocityDiscordConfig.STAFFLIST_CHANNEL_ID.get(String.class))) return;
+        if (!DiscordBridge.isActive(VelocityConfig.STAFFCHAT_DISCORD_MODULE)) return;
+        final String staffListChannelId = VelocityDiscordConfig.STAFFLIST_CHANNEL_ID.get(String.class);
+        if (staffListChannelId == null || staffListChannelId.isBlank() || staffListChannelId.equalsIgnoreCase("none")) return;
+        if (!event.getChannel().getId().equalsIgnoreCase(staffListChannelId.trim())) return;
         LuckPerms api = LuckPermsProvider.get();
         StringBuilder sb = new StringBuilder();
         String user_prefix;
@@ -53,6 +55,7 @@ public class StaffListDiscordListener extends ListenerAdapter {
                 if (!players.hasPermission(VelocityConfig.STAFFLIST_SHOW_PERMISSION.get(String.class))) continue;
                 if (VelocityConfig.STAFFLIST_BYPASS.get(Boolean.class) && players.hasPermission(VelocityConfig.STAFFLIST_BYPASS_PERMISSION.get(String.class)))
                     continue;
+                if (PLUGIN.isPremiumVanish() && VanishUtil.isVanished(players)) continue;
                 list.add(players.getUniqueId());
             }
         }
@@ -88,7 +91,7 @@ public class StaffListDiscordListener extends ListenerAdapter {
                 if (user2 != null) group2 = api.getGroupManager().getGroup(user2.getPrimaryGroup());
                 if (group1 == null || group2 == null) return 0;
                 if (group1.getWeight().isEmpty() || group2.getWeight().isEmpty()) return 0;
-                return Integer.compare(group1.getWeight().getAsInt(), group2.getWeight().getAsInt());
+                return Integer.compare(group2.getWeight().getAsInt(), group1.getWeight().getAsInt());
             });
         }
 

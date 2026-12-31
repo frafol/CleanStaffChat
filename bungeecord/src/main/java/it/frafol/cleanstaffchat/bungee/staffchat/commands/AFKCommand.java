@@ -43,6 +43,7 @@ public class AFKCommand extends Command {
         final UUID uuid = player.getUniqueId();
 
         if (PlayerCache.getAfk().add(uuid)) {
+            if (CleanStaffChat.getInstance().isPremiumVanish() && BungeeVanishAPI.getInvisiblePlayers().contains(uuid)) return;
             StaffNotifier.announce(player, BungeeMessages.STAFFCHAT_AFK_ON,
                     BungeeMessages.STAFF_DISCORD_AFK_ON_MESSAGE_FORMAT, BungeeConfig.STAFFCHAT_DISCORD_AFK_MODULE, true, null);
             return;

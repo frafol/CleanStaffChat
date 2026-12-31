@@ -45,7 +45,7 @@ public enum BungeeMessages {
     STAFF_QUIT_MESSAGE_FORMAT("messages.staffchat.staff_quit_message_format"),
 
     GLOBALPREFIX("messages.globalchat.prefix"),
-    MUTECHAT_USAGE("messages.globalchat.mutechat_usage"),
+    MUTECHAT_USAGE("messages.globalchat.usage"),
     MUTECHAT_ENABLED("messages.globalchat.mutechat_enabled"),
     MUTECHAT_DISABLED("messages.globalchat.mutechat_disabled"),
     MUTECHAT_ENABLED_BC("messages.globalchat.mutechat_enabled_broadcast"),
@@ -54,7 +54,6 @@ public enum BungeeMessages {
 
     COLOR_CODES("messages.deny_color_codes"),
 
-    CONSOLE_PREFIX("settings.console_name"),
 
     ARGUMENTS("messages.staffchat.arguments"),
     ADMINARGUMENTS("messages.adminchat.arguments"),

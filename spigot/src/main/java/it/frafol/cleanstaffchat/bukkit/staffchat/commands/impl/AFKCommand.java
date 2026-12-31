@@ -1,6 +1,5 @@
 package it.frafol.cleanstaffchat.bukkit.staffchat.commands.impl;
 
-import de.myzelyam.api.vanish.VanishAPI;
 import it.frafol.cleanstaffchat.bukkit.CleanStaffChat;
 import it.frafol.cleanstaffchat.bukkit.channel.ChatChannel;
 import it.frafol.cleanstaffchat.bukkit.channel.StaffNotifier;
@@ -41,13 +40,14 @@ public class AFKCommand extends CommandBase {
         final UUID uuid = player.getUniqueId();
 
         if (PlayerCache.getAfk().add(uuid)) {
+            if (plugin.isVanished(uuid)) return false;
             StaffNotifier.announce(plugin, player, SpigotMessages.STAFFCHAT_AFK_ON,
                     SpigotMessages.STAFF_DISCORD_AFK_ON_MESSAGE_FORMAT, SpigotConfig.STAFFCHAT_DISCORD_AFK_MODULE, true);
             return false;
         }
 
         PlayerCache.getAfk().remove(uuid);
-        if (plugin.isPremiumVanish() && VanishAPI.getInvisiblePlayers().contains(uuid)) return false;
+        if (plugin.isVanished(uuid)) return false;
 
         StaffNotifier.announce(plugin, player, SpigotMessages.STAFFCHAT_AFK_OFF,
                 SpigotMessages.STAFF_DISCORD_AFK_OFF_MESSAGE_FORMAT, SpigotConfig.STAFFCHAT_DISCORD_AFK_MODULE, true);

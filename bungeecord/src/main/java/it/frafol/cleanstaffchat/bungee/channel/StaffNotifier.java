@@ -43,6 +43,7 @@ public final class StaffNotifier {
                 .replace("%userprefix%", affixes.coloredPrefix())
                 .replace("%usersuffix%", affixes.coloredSuffix())
                 .replace("%serverbefore%", before)
+                .replace("%from%", before)
                 .replace("%server%", server)
                 .replace("&", "§");
 
@@ -58,6 +59,7 @@ public final class StaffNotifier {
                     .replace("%userprefix%", Placeholder.stripToDiscord(affixes.prefix()))
                     .replace("%usersuffix%", Placeholder.stripToDiscord(affixes.suffix()))
                     .replace("%serverbefore%", before)
+                .replace("%from%", before)
                     .replace("%server%", server);
             final String formatEmbedTitle = staff.discord.embedTitle.get(String.class)
                     .replace("%user%", name)

@@ -31,7 +31,11 @@ public class RedisListener implements Listener {
                 return;
             }
             if (name.equals(channel.redisMuteChannel)) {
-                channel.setMuted(!channel.isMuted());
+                final String payload = event.getMessage();
+                if (payload.endsWith(".true")) channel.setMuted(true);
+                else if (payload.endsWith(".false")) channel.setMuted(false);
+                // Legacy payload without state (older proxies): keep toggling for compatibility.
+                else channel.setMuted(!channel.isMuted());
                 return;
             }
         }

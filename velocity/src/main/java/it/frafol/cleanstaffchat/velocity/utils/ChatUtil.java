@@ -37,11 +37,21 @@ public class ChatUtil {
     }
 
     public String applyPlaceholder(String s, Placeholder @NotNull ... placeholders) {
-        for (Placeholder placeholder : placeholders) s = s.replace(placeholder.getKey(), placeholder.getValue());
+        final boolean escapeUserContent = Boolean.TRUE.equals(VelocityConfig.MINIMESSAGE.get(Boolean.class))
+                || Boolean.TRUE.equals(VelocityConfig.MINIPLACEHOLDERS.get(Boolean.class));
+        for (Placeholder placeholder : placeholders) {
+            String value = placeholder.getValue() == null ? "" : placeholder.getValue();
+            if (escapeUserContent && placeholder.isUserContent()) {
+                value = MiniMessage.miniMessage().escapeTags(value);
+            }
+            s = s.replace(placeholder.getKey(), value);
+        }
         return s;
     }
 
     public String color(@NotNull String s) {
+        // With MiniMessage the tags stay in the string: VelocityMessages.send parses them.
+        if (Boolean.TRUE.equals(VelocityConfig.MINIMESSAGE.get(Boolean.class))) return s;
         return convertHexColors(s).replace("&", "§");
     }
 
@@ -52,6 +62,7 @@ public class ChatUtil {
             Component component = miniMessage.deserialize(s, p, resolver);
             s = LegacyComponentSerializer.legacySection().serialize(component);
         }
+        if (Boolean.TRUE.equals(VelocityConfig.MINIMESSAGE.get(Boolean.class))) return s;
         return convertHexColors(s).replace("&", "§");
     }
 
@@ -81,11 +92,12 @@ public class ChatUtil {
     }
 
     public String translateHex(String string) {
+        if (Boolean.TRUE.equals(VelocityConfig.MINIMESSAGE.get(Boolean.class))) return string;
         return convertHexColors(string).replace("&", "§");
     }
 
     public String convertHexColors(String message) {
-        if (VelocityConfig.MINIMESSAGE.get(Boolean.class)) return translateMiniMessage(message);
+        if (Boolean.TRUE.equals(VelocityConfig.MINIMESSAGE.get(Boolean.class))) return message;
         if (!containsHexColor(message)) return message;
         Pattern hexPattern = Pattern.compile("(#[A-Fa-f0-9]{6}|<#[A-Fa-f0-9]{6}>|&#[A-Fa-f0-9]{6})");
         Matcher matcher = hexPattern.matcher(message);

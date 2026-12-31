@@ -45,6 +45,7 @@ public class JoinListener {
     public void handle(@NotNull DisconnectEvent event) {
         final Player player = event.getPlayer();
         PlayerCache.getAfk().remove(player.getUniqueId());
+        ChatChannel.clearPlayerState(player.getUniqueId());
         if (player.getCurrentServer().isEmpty()) return;
         if (!VelocityConfig.STAFF_QUIT_MESSAGE.get(Boolean.class)) return;
         if (!shouldAnnounce(player, VelocityConfig.STAFFCHAT_QUIT_ALL,

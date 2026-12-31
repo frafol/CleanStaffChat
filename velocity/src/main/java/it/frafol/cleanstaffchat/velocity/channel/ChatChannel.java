@@ -40,7 +40,7 @@ public enum ChatChannel {
                     VelocityDiscordConfig.STAFF_CHANNEL_ID, VelocityDiscordConfig.STAFFCHAT_EMBED_TITLE,
                     VelocityDiscordConfig.EMBEDS_STAFFCHATCOLOR),
             new Aliases(VelocityCommandsConfig.STAFFCHAT, VelocityCommandsConfig.STAFFCHAT_MUTE, VelocityCommandsConfig.STAFFCHAT_TOGGLE),
-            "CleanStaffChat-StaffMessage-RedisVelocity", "CleanStaffChat-MuteStaffChat-RedisVelocity",
+            "CleanStaffChat-StaffMessage-RedisBungee", "CleanStaffChat-MuteStaffChat-RedisBungee",
             false),
 
     ADMIN(
@@ -61,7 +61,7 @@ public enum ChatChannel {
                     VelocityDiscordConfig.ADMIN_CHANNEL_ID, VelocityDiscordConfig.ADMINCHAT_EMBED_TITLE,
                     VelocityDiscordConfig.EMBEDS_ADMINCHATCOLOR),
             new Aliases(VelocityCommandsConfig.ADMINCHAT, VelocityCommandsConfig.ADMINCHAT_MUTE, VelocityCommandsConfig.ADMINCHAT_TOGGLE),
-            "CleanStaffChat-AdminMessage-RedisVelocity", "CleanStaffChat-MuteAdminChat-RedisVelocity",
+            "CleanStaffChat-AdminMessage-RedisBungee", "CleanStaffChat-MuteAdminChat-RedisBungee",
             false),
 
     DONOR(
@@ -82,7 +82,7 @@ public enum ChatChannel {
                     VelocityDiscordConfig.DONOR_CHANNEL_ID, VelocityDiscordConfig.DONORCHAT_EMBED_TITLE,
                     VelocityDiscordConfig.EMBEDS_DONORCHATCOLOR),
             new Aliases(VelocityCommandsConfig.DONORCHAT, VelocityCommandsConfig.DONORCHAT_MUTE, VelocityCommandsConfig.DONORCHAT_TOGGLE),
-            "CleanStaffChat-DonorMessage-RedisVelocity", "CleanStaffChat-MuteDonorChat-RedisVelocity",
+            "CleanStaffChat-DonorMessage-RedisBungee", "CleanStaffChat-MuteDonorChat-RedisBungee",
             true);
 
     /** Config switches and permissions. */
@@ -185,9 +185,9 @@ public enum ChatChannel {
     public final Texts texts;
     public final Discord discord;
     public final Aliases aliases;
-    /** RedisVelocity pub/sub channel carrying this channel's chat messages. */
+    /** RedisBungee pub/sub channel carrying this channel's chat messages. */
     public final String redisMessageChannel;
-    /** RedisVelocity pub/sub channel used to synchronise the mute state. */
+    /** RedisBungee pub/sub channel used to synchronise the mute state. */
     public final String redisMuteChannel;
 
     /** Whether the channel has the per-player cooldown (donor chat). */
@@ -270,6 +270,34 @@ public enum ChatChannel {
     public void startTalking(UUID uuid) {
         for (ChatChannel channel : values()) channel.talking.remove(uuid);
         talking.add(uuid);
+    }
+
+    /** Clears talk/hidden state of a disconnected player in every channel. */
+    public static void clearPlayerState(UUID uuid) {
+        for (ChatChannel channel : values()) {
+            channel.talking.remove(uuid);
+            channel.hidden.remove(uuid);
+        }
+    }
+
+    /**
+     * The single channel a chat message belongs to, or null for global chat.
+     * A prefix symbol wins over talk mode, so a message is never delivered twice.
+     */
+    public static ChatChannel resolveTarget(Player player, String raw) {
+        for (ChatChannel channel : values()) {
+            if (!channel.isEnabled()) continue;
+            final String symbol = channel.settings.prefixSymbol.get(String.class);
+            if (channel.settings.prefixModule.get(Boolean.class) && symbol != null && !symbol.isEmpty()
+                    && raw.startsWith(symbol) && channel.canUse(player)) {
+                return channel;
+            }
+        }
+        if (raw.startsWith("/")) return null;
+        for (ChatChannel channel : values()) {
+            if (channel.isEnabled() && channel.talking.contains(player.getUniqueId())) return channel;
+        }
+        return null;
     }
 
     public static boolean isTalkingAnywhere(UUID uuid) {

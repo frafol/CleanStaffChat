@@ -1,7 +1,6 @@
 package it.frafol.cleanstaffchat.velocity.objects;
 
 import it.frafol.cleanstaffchat.velocity.enums.VelocityDiscordConfig;
-import lombok.SneakyThrows;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.requests.GatewayIntent;
@@ -20,12 +19,29 @@ public class JdaBuilder {
         return JdaWorker();
     }
 
-    @SneakyThrows
-    public void startJDA() {
-        try {
-            jda = JDABuilder.createDefault(VelocityDiscordConfig.DISCORD_TOKEN.get(String.class)).enableIntents(GatewayIntent.MESSAGE_CONTENT).build();
-        } catch (Exception ignored) {
-            System.out.println("[CleanStaffChat] §cInvalid Discord configuration, please check your discord.yml file.");
+    /**
+     * Starts JDA.
+     *
+     * @return false when the token is missing or JDA refused to start; in that
+     *         case {@link #JdaWorker()} stays null and the plugin runs without Discord
+     */
+    public boolean startJDA() {
+        final String token = VelocityDiscordConfig.DISCORD_TOKEN.get(String.class);
+        if (token == null || token.isBlank()) {
+            jda = null;
+            return false;
         }
+        try {
+            jda = JDABuilder.createDefault(token.trim()).enableIntents(GatewayIntent.MESSAGE_CONTENT).build();
+            return true;
+        } catch (Exception exception) {
+            jda = null;
+            return false;
+        }
+    }
+
+    public void shutdown() {
+        if (jda != null) jda.shutdownNow();
+        jda = null;
     }
 }

@@ -40,6 +40,7 @@ public class AFKCommand implements SimpleCommand {
         final String server = player.getCurrentServer().isPresent()
                 ? player.getCurrentServer().get().getServerInfo().getName() : "";
         if (PlayerCache.getAfk().add(uuid)) {
+            if (VanishUtil.isVanished(player)) return;
             StaffNotifier.announce(player, VelocityMessages.STAFFCHAT_AFK_ON,
                     VelocityMessages.STAFF_DISCORD_AFK_ON_MESSAGE_FORMAT, VelocityConfig.STAFFCHAT_DISCORD_AFK_MODULE,
                     true, null, server);

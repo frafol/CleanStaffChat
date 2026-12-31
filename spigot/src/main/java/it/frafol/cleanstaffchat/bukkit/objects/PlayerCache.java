@@ -36,7 +36,7 @@ public class PlayerCache {
     @Getter
     private final Set<UUID> nochat = ConcurrentHashMap.newKeySet();
 
-    private final Pattern LEGACY_CODE = Pattern.compile("&[0-9a-fk-or]");
+    private final Pattern LEGACY_CODE = Pattern.compile("(?i)(&[0-9a-fk-or]|&#[0-9a-f]{6}|&x(&[0-9a-f]){6}|§[0-9a-fk-orx])");
 
     private final Pattern HEX_COLOR = Pattern.compile("(#[A-Fa-f0-9]{6}|<#[A-Fa-f0-9]{6}>|&#[A-Fa-f0-9]{6})");
 

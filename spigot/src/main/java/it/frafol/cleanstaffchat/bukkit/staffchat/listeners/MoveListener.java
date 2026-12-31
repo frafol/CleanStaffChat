@@ -1,6 +1,5 @@
 package it.frafol.cleanstaffchat.bukkit.staffchat.listeners;
 
-import de.myzelyam.api.vanish.VanishAPI;
 import it.frafol.cleanstaffchat.bukkit.CleanStaffChat;
 import it.frafol.cleanstaffchat.bukkit.channel.StaffNotifier;
 import it.frafol.cleanstaffchat.bukkit.enums.SpigotConfig;
@@ -30,7 +29,7 @@ public class MoveListener implements Listener {
         if (!player.hasPermission(SpigotConfig.STAFFCHAT_AFK_PERMISSION.get(String.class))) return;
         if (!SpigotConfig.STAFFCHAT_NO_AFK_ONCHANGE_SERVER.get(Boolean.class)) return;
         PlayerCache.getAfk().remove(player.getUniqueId());
-        if (plugin.isPremiumVanish() && VanishAPI.getInvisiblePlayers().contains(player.getUniqueId())) return;
+        if (plugin.isVanished(player.getUniqueId())) return;
         StaffNotifier.announce(plugin, player, SpigotMessages.STAFFCHAT_AFK_OFF,
                 SpigotMessages.STAFF_DISCORD_AFK_OFF_MESSAGE_FORMAT, SpigotConfig.STAFFCHAT_DISCORD_AFK_MODULE, true);
     }

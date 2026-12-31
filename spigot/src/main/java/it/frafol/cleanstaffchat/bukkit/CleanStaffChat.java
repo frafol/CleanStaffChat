@@ -12,7 +12,6 @@ import it.frafol.cleanstaffchat.bukkit.enums.SpigotConfig;
 import it.frafol.cleanstaffchat.bukkit.enums.SpigotDiscordConfig;
 import it.frafol.cleanstaffchat.bukkit.enums.SpigotVersion;
 import it.frafol.cleanstaffchat.bukkit.general.commands.MuteChatCommand;
-import it.frafol.cleanstaffchat.bukkit.objects.DiscordBridge;
 import it.frafol.cleanstaffchat.bukkit.objects.LibertyBansUtil;
 import it.frafol.cleanstaffchat.bukkit.objects.NoChatListener;
 import it.frafol.cleanstaffchat.bukkit.objects.PluginMessageReceiver;
@@ -51,6 +50,7 @@ import java.net.InetSocketAddress;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -74,9 +74,15 @@ public class CleanStaffChat extends JavaPlugin {
 
     private boolean update = false;
     private String updatedVersion = "";
-    public boolean updated = false;
+    public boolean configUpdated = false;
 
     private boolean miniMessageAvailable;
+    private boolean jdaTaskScheduled;
+    private boolean streamingWarned;
+    /** Discord inbound listeners, kept so reload can (de)register them on JDA. */
+    private final List<Object> discordListeners = new ArrayList<>();
+    private boolean discordListenersRegistered;
+    private boolean proxyMode;
     private CommandMap commandMap;
 
     @SneakyThrows
@@ -104,6 +110,7 @@ public class CleanStaffChat extends JavaPlugin {
         registerStaffExtras();
 
         if (SpigotConfig.STAFFLIST_MODULE.get(Boolean.class)) registerStaffList();
+        syncDiscordListeners();
         if (SpigotConfig.MUTECHAT_MODULE.get(Boolean.class)) {
             registerCommand(SpigotCommandsConfig.MUTECHAT, MuteChatCommand::new);
             getServer().getPluginManager().registerEvents(
@@ -123,6 +130,8 @@ public class CleanStaffChat extends JavaPlugin {
         getLogger().info("Deleting instances...");
         getServer().getMessenger().unregisterIncomingPluginChannel(this, PROXY_CHANNEL);
         if (jda != null) jda.shutdownNow();
+        jda = null;
+        discordListenersRegistered = false;
         instance = null;
         configTextFile = null;
         getLogger().info("Successfully disabled.");
@@ -186,16 +195,24 @@ public class CleanStaffChat extends JavaPlugin {
 
         if (!getDescription().getVersion().equals(SpigotVersion.VERSION.get(String.class))) {
             getLogger().info("Creating new configurations...");
+            boolean configUpdated = true;
             try {
                 for (String fileName : CONFIG_FILES) {
                     ConfigUpdater.update(this, fileName, new File(getDataFolder(), fileName), Collections.emptyList());
                 }
-            } catch (IOException exception) {
+            } catch (IOException | RuntimeException exception) {
+                configUpdated = false;
                 getLogger().severe("Unable to update the files. Are you on Windows?");
             }
 
-            versionTextFile.getConfig().set("version", getDescription().getVersion());
-            versionTextFile.getConfig().save();
+            if (configUpdated) {
+                try {
+                    versionTextFile.getConfig().set("version", getDescription().getVersion());
+                    versionTextFile.getConfig().save();
+                } catch (IOException | RuntimeException exception) {
+                    getLogger().severe("Unable to save version.yml; the config update will be retried on next start.");
+                }
+            }
         }
 
         configTextFile = new TextFile(getDataFolder().toPath(), "config.yml");
@@ -211,6 +228,7 @@ public class CleanStaffChat extends JavaPlugin {
         if (SpigotConfig.WORKAROUND_KICK.get(Boolean.class)) mode = "Kick Workaround";
         else if (SpigotConfig.DOUBLE_MESSAGE.get(Boolean.class)) mode = "Double Message Workaround";
         else return false;
+        proxyMode = true;
         getServer().getMessenger().registerIncomingPluginChannel(this, PROXY_CHANNEL, new PluginMessageReceiver());
         getServer().getPluginManager().registerEvents(new NoChatListener(), this);
         getLogger().info("Successfully enabled in Proxy mode (" + mode + ")!");
@@ -232,9 +250,7 @@ public class CleanStaffChat extends JavaPlugin {
         registerCommand(channel.aliases.toggle, (p, name, usage, aliases) -> new ChannelToggleCommand(p, channel, name, usage, aliases));
         final ChannelListener listener = new ChannelListener(this, channel);
         getServer().getPluginManager().registerEvents(listener, this);
-        if (jda != null && DiscordBridge.isActive(channel.settings.discordModule)) {
-            jda.addEventListener(listener);
-        }
+        discordListeners.add(listener);
     }
 
     private void registerStaffExtras() {
@@ -253,9 +269,7 @@ public class CleanStaffChat extends JavaPlugin {
             return;
         }
         registerCommand(SpigotCommandsConfig.STAFFLIST, StaffListCommand::new);
-        if (luckPerms && jda != null && DiscordBridge.isActive(SpigotConfig.STAFFCHAT_DISCORD_MODULE)) {
-            jda.addEventListener(new ListChatListener(this));
-        }
+        discordListeners.add(new ListChatListener(this));
     }
 
     private void register(CommandBase command) {
@@ -279,6 +293,7 @@ public class CleanStaffChat extends JavaPlugin {
     }
 
     public void startJDA() {
+        if (jda != null) return;
         if (!SpigotDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) return;
         try {
             disableFallbackLogger();
@@ -289,8 +304,41 @@ public class CleanStaffChat extends JavaPlugin {
             getLogger().severe("Invalid Discord configuration, please check your discord.yml file.");
             return;
         }
-        UniversalScheduler.getScheduler(this).runTaskTimerAsynchronously(this::updateJDA, 1, 20 * 30);
+        if (!jdaTaskScheduled) {
+            jdaTaskScheduled = true;
+            UniversalScheduler.getScheduler(this).runTaskTimerAsynchronously(this::updateJDA, 1, 20 * 30);
+        }
         getLogger().info("Hooked into Discord successfully!");
+    }
+
+    /**
+     * Applies the Discord enabled flag after a reload: starts JDA and registers the inbound
+     * listeners when enabled, unregisters them and shuts JDA down when disabled.
+     * Note: channel/module/alias registration itself still happens only on enable,
+     * so enabling a whole module via reload still needs a restart.
+     */
+    public void reloadDiscord() {
+        if (proxyMode) return;
+        if (SpigotDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) {
+            startJDA();
+            syncDiscordListeners();
+            return;
+        }
+        if (jda != null) {
+            if (discordListenersRegistered) {
+                jda.removeEventListener(discordListeners.toArray());
+                discordListenersRegistered = false;
+            }
+            jda.shutdownNow();
+            jda = null;
+        }
+    }
+
+    private void syncDiscordListeners() {
+        if (jda == null || discordListenersRegistered) return;
+        if (!SpigotDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) return;
+        jda.addEventListener(discordListeners.toArray());
+        discordListenersRegistered = true;
     }
 
     private void disableFallbackLogger() {
@@ -301,14 +349,30 @@ public class CleanStaffChat extends JavaPlugin {
 
     public void updateJDA() {
         if (!SpigotDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) return;
-        if (jda == null) {
-            getLogger().severe("Fatal error while updating JDA. Please report this error to https://dsc.gg/futuredevelopment.");
+        if (jda == null) return;
+        final String type = SpigotDiscordConfig.DISCORD_ACTIVITY_TYPE.get(String.class);
+        if (type == null || type.equalsIgnoreCase("NULL")) return;
+        final Activity.ActivityType activityType;
+        try {
+            activityType = Activity.ActivityType.valueOf(type.toUpperCase());
+        } catch (IllegalArgumentException exception) {
+            if (!streamingWarned) {
+                streamingWarned = true;
+                getLogger().warning("Invalid Discord activity type '" + type + "', skipping.");
+            }
             return;
         }
-        final String type = SpigotDiscordConfig.DISCORD_ACTIVITY_TYPE.get(String.class);
-        if (type.equals("NULL")) return;
+        // STREAMING requires a URL we do not have: fall back to WATCHING instead of throwing.
+        Activity.ActivityType effective = activityType;
+        if (activityType == Activity.ActivityType.STREAMING) {
+            effective = Activity.ActivityType.WATCHING;
+            if (!streamingWarned) {
+                streamingWarned = true;
+                getLogger().warning("Discord activity type STREAMING needs a URL, using WATCHING instead.");
+            }
+        }
         jda.getPresence().setActivity(Activity.of(
-                Activity.ActivityType.valueOf(type.toUpperCase()),
+                effective,
                 SpigotDiscordConfig.DISCORD_ACTIVITY.get(String.class)
                         .replace("%players%", String.valueOf(getServer().getOnlinePlayers().size()))));
     }
@@ -332,7 +396,7 @@ public class CleanStaffChat extends JavaPlugin {
     }
 
     public void autoUpdate() {
-        final File outputFile = new File("./plugins/", "CleanStaffChat.jar");
+        final File outputFile = getFile();
         try (InputStream inputStream = new URL(RELEASE_URL).openStream()) {
             Files.copy(inputStream, outputFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
             updated = true;
@@ -418,6 +482,13 @@ public class CleanStaffChat extends JavaPlugin {
         } catch (Throwable throwable) {
             return false;
         }
+    }
+
+    /** True when a vanish plugin (PremiumVanish / SuperVanish / Vanish++) hides the player. */
+    public boolean isVanished(java.util.UUID uuid) {
+        if ((isPremiumVanish() || isSuperVanish())
+                && de.myzelyam.api.vanish.VanishAPI.getInvisiblePlayers().contains(uuid)) return true;
+        return isVanishPP() && net.thecommandcraft.vanishpp.api.VanishAPI.get().isVanished(uuid);
     }
 
     /** True when an external punishment plugin (LiteBans / LibertyBans) says the player is muted. */

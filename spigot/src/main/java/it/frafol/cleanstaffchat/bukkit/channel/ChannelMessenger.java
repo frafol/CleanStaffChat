@@ -30,6 +30,8 @@ public final class ChannelMessenger {
      * @return false when the message was rejected (muted, color codes, cooldown, permission data missing)
      */
     public static boolean deliver(CleanStaffChat plugin, ChatChannel channel, Player player, String message) {
+        if (message == null || message.trim().isEmpty()) return false;
+        if (channel.respectsPunishmentMute() && plugin.isMuted(player)) return false;
         if (channel.isMuted()) {
             channel.reply(player, channel.texts.mutedError);
             return false;
@@ -47,8 +49,8 @@ public final class ChannelMessenger {
             return false;
         }
 
-        final Affixes affixes = AffixResolver.resolve(player);
-        if (affixes == null) return false;
+        Affixes affixes = AffixResolver.resolve(player);
+        if (affixes == null) affixes = Affixes.NONE;
 
         dispatch(plugin, channel, player.getName(), channel.texts.format.color(player), affixes, message);
 

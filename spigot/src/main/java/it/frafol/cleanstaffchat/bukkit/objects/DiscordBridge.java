@@ -23,8 +23,16 @@ public final class DiscordBridge {
 
     public static void send(CleanStaffChat plugin, SpigotDiscordConfig channelId, String embedTitle, SpigotDiscordConfig embedColor, String text) {
         final JDA jda = plugin.getJda();
-        if (jda == null) return;
-        final TextChannel channel = jda.getTextChannelById(channelId.get(String.class));
+        if (jda == null || text == null) return;
+        final String id = channelId.get(String.class);
+        // Unconfigured/invalid channel id: skip silently instead of throwing on every message.
+        if (id == null || !id.trim().matches("\\d+")) return;
+        final TextChannel channel;
+        try {
+            channel = jda.getTextChannelById(id.trim());
+        } catch (RuntimeException exception) {
+            return;
+        }
         if (channel == null) return;
         if (SpigotDiscordConfig.USE_EMBED.get(Boolean.class)) {
             final EmbedBuilder embed = new EmbedBuilder();
@@ -35,7 +43,7 @@ public final class DiscordBridge {
             channel.sendMessageEmbeds(embed.build()).queue();
             return;
         }
-        channel.sendMessage(text).queue();
+        if (!text.isEmpty()) channel.sendMessage(text).queue();
     }
 
     /** Parses values such as "0x00ff00" or "#00ff00"; returns null (default color) when invalid. */

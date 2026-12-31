@@ -13,6 +13,7 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.jetbrains.annotations.NotNull;
@@ -35,54 +36,51 @@ public class ChannelListener extends ListenerAdapter implements Listener {
         this.channel = channel;
     }
 
-    @EventHandler
-    public void onChat(@NotNull AsyncPlayerChatEvent event) {
+    /**
+     * Explicit prefix symbol wins over talk mode: symbol handlers run first (LOW) and cancel
+     * the event, talk handlers (NORMAL) and the global mutechat listener (HIGH) use
+     * ignoreCancelled, so a message is delivered to exactly one channel and a delivered
+     * channel message never also triggers the "chat muted" error.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onChatSymbol(@NotNull AsyncPlayerChatEvent event) {
+        final Player player = event.getPlayer();
+        final String raw = event.getMessage();
+        final String symbol = channel.settings.prefixSymbol.get(String.class);
+        if (!channel.settings.prefixModule.get(Boolean.class) || symbol == null || symbol.isEmpty() || !raw.startsWith(symbol)) return;
+        if (!channel.canUse(player)) return;
+        event.setCancelled(true);
+        final String message = raw.substring(symbol.length());
+        if (message.trim().isEmpty()) return;
+        ChannelMessenger.deliver(plugin, channel, player, message);
+    }
+
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    public void onChatTalk(@NotNull AsyncPlayerChatEvent event) {
         final Player player = event.getPlayer();
         final UUID uuid = player.getUniqueId();
         final String raw = event.getMessage();
-
-        if (channel.respectsPunishmentMute() && plugin.isMuted(player)) return;
-        final String symbol = channel.settings.prefixSymbol.get(String.class);
-        if (channel.settings.prefixModule.get(Boolean.class) && !symbol.isEmpty() && raw.startsWith(symbol)) {
-            if (!channel.canUse(player)) return;
-            event.setCancelled(true);
-            ChannelMessenger.deliver(plugin, channel, player, raw.substring(symbol.length()));
-            return;
-        }
-
         if (!channel.isTalking(uuid)) return;
-        if (channel.isMuted()) {
-            channel.setTalking(uuid, false);
-            event.setCancelled(true);
-            channel.reply(player, channel.texts.mutedError);
-            return;
-        }
-
-        if (channel.hasCooldown() && PlayerCache.getCooldown().contains(uuid)) {
-            channel.setTalking(uuid, false);
-            event.setCancelled(true);
-            channel.reply(player, SpigotMessages.DONORCHAT_COOLDOWN_MESSAGE);
-            return;
-        }
-
         if (raw.startsWith("/")) return;
         if (!channel.settings.talkModule.get(Boolean.class)) {
             channel.reply(player, SpigotMessages.MODULE_DISABLED);
             return;
         }
-
         if (!channel.canUse(player)) {
             channel.setTalking(uuid, false);
             return;
         }
-
         event.setCancelled(true);
+        // deliver() applies channel mute, punishment mute, color codes and cooldown;
+        // a rejected message never kicks the player out of talk mode.
         ChannelMessenger.deliver(plugin, channel, player, raw);
     }
 
     @Override
     public void onMessageReceived(@NotNull MessageReceivedEvent event) {
         if (CleanStaffChat.getInstance() == null) return;
+        if (!SpigotDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) return;
+        if (!channel.settings.discordModule.get(Boolean.class)) return;
         if (!event.getChannel().getId().equalsIgnoreCase(channel.discord.channelId.get(String.class))) return;
 
         final Message message = event.getMessage();

@@ -1,6 +1,5 @@
 package it.frafol.cleanstaffchat.bukkit.staffchat.listeners;
 
-import de.myzelyam.api.vanish.VanishAPI;
 import it.frafol.cleanstaffchat.bukkit.CleanStaffChat;
 import it.frafol.cleanstaffchat.bukkit.channel.ChatChannel;
 import it.frafol.cleanstaffchat.bukkit.channel.StaffNotifier;
@@ -37,25 +36,30 @@ public class JoinListener implements Listener {
                 SpigotConfig.STAFFCHAT_JOIN_SILENT_PERMISSION, SpigotConfig.STAFFCHAT_JOIN_SILENT_MODULE)) return;
 
         StaffNotifier.announce(plugin, player, SpigotMessages.STAFF_JOIN_MESSAGE_FORMAT,
-                SpigotMessages.STAFF_DISCORD_JOIN_MESSAGE_FORMAT, SpigotConfig.STAFFCHAT_DISCORD_JOINLEAVE_MODULE, false);
+                SpigotMessages.STAFF_DISCORD_JOIN_MESSAGE_FORMAT, SpigotConfig.STAFFCHAT_DISCORD_JOINLEAVE_MODULE, true);
     }
 
     @EventHandler
     public void handle(@NotNull PlayerQuitEvent event) {
         final Player player = event.getPlayer();
-        PlayerCache.getAfk().remove(player.getUniqueId());
-
-        if (!SpigotConfig.STAFF_QUIT_MESSAGE.get(Boolean.class)) return;
-        if (!shouldAnnounce(player, SpigotConfig.STAFFCHAT_QUIT_ALL,
-                SpigotConfig.STAFFCHAT_QUIT_SILENT_PERMISSION, SpigotConfig.STAFFCHAT_QUIT_SILENT_MODULE)) return;
-
-        StaffNotifier.announce(plugin, player, SpigotMessages.STAFF_QUIT_MESSAGE_FORMAT,
-                SpigotMessages.STAFF_DISCORD_QUIT_MESSAGE_FORMAT, SpigotConfig.STAFFCHAT_DISCORD_JOINLEAVE_MODULE, false);
+        try {
+            if (!SpigotConfig.STAFF_QUIT_MESSAGE.get(Boolean.class)) return;
+            if (!shouldAnnounce(player, SpigotConfig.STAFFCHAT_QUIT_ALL,
+                    SpigotConfig.STAFFCHAT_QUIT_SILENT_PERMISSION, SpigotConfig.STAFFCHAT_QUIT_SILENT_MODULE)) return;
+            StaffNotifier.announce(plugin, player, SpigotMessages.STAFF_QUIT_MESSAGE_FORMAT,
+                    SpigotMessages.STAFF_DISCORD_QUIT_MESSAGE_FORMAT, SpigotConfig.STAFFCHAT_DISCORD_JOINLEAVE_MODULE, true);
+        } finally {
+            PlayerCache.getAfk().remove(player.getUniqueId());
+            for (ChatChannel channel : ChatChannel.values()) {
+                channel.setTalking(player.getUniqueId(), false);
+                channel.setHidden(player.getUniqueId(), false);
+            }
+        }
     }
 
     private boolean shouldAnnounce(Player player, SpigotConfig announceAll, SpigotConfig silentPermission, SpigotConfig silentModule) {
         if (!ChatChannel.STAFF.canUse(player) && !announceAll.get(Boolean.class)) return false;
         if (silentModule.get(Boolean.class) && player.hasPermission(silentPermission.get(String.class))) return false;
-        return !(plugin.isPremiumVanish() && VanishAPI.getInvisiblePlayers().contains(player.getUniqueId()));
+        return !plugin.isVanished(player.getUniqueId());
     }
 }

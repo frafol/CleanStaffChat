@@ -44,6 +44,7 @@ public final class StaffNotifier {
                     .replace("%userprefix%", affixes.coloredPrefix())
                     .replace("%usersuffix%", affixes.coloredSuffix())
                     .replace("%serverbefore%", before)
+                    .replace("%from%", before)
                     .replace("%server%", server)
                     .replace("&", "§");
             ChannelMessenger.publish(afk ? RedisListener.STAFF_AFK_CHANNEL : RedisListener.STAFF_OTHER_CHANNEL, line);
@@ -54,6 +55,7 @@ public final class StaffNotifier {
                     new Placeholder("userprefix", affixes.coloredPrefix()),
                     new Placeholder("usersuffix", affixes.coloredSuffix()),
                     new Placeholder("serverbefore", before),
+                    new Placeholder("from", before),
                     new Placeholder("server", server),
                     new Placeholder("prefix", staff.prefix()));
         }
@@ -64,6 +66,7 @@ public final class StaffNotifier {
                     .replace("%userprefix%", Placeholder.stripToDiscord(affixes.prefix()))
                     .replace("%usersuffix%", Placeholder.stripToDiscord(affixes.suffix()))
                     .replace("%serverbefore%", before)
+                    .replace("%from%", before)
                     .replace("%server%", server);
             final String formatEmbedTitle = staff.discord.embedTitle.get(String.class)
                     .replace("%user%", name)

@@ -69,6 +69,11 @@ public class CleanStaffChat {
 
     private final Path path;
     private JdaBuilder jda;
+    private final java.util.List<ChannelListener> channelListeners = new java.util.ArrayList<>();
+    private StaffListDiscordListener staffListDiscordListener;
+    private com.velocitypowered.api.scheduler.ScheduledTask jdaTask;
+    private String messagesFileName;
+    private boolean activityWarningLogged;
 
     private TextFile configTextFile;
     private TextFile messagesTextFile;
@@ -192,9 +197,7 @@ public class CleanStaffChat {
         logger.info("Deleting instances...");
         server.getChannelRegistrar().unregister(channel);
 
-        if (jda != null) {
-            jda.JdaWorker().shutdownNow();
-        }
+        stopJDA();
 
         instance = null;
         configTextFile = null;
@@ -203,7 +206,8 @@ public class CleanStaffChat {
 
     private void loadFiles() {
         configTextFile = new TextFile(path, "config.yml");
-        messagesTextFile = new TextFile(path, "messages.yml");
+        messagesFileName = Boolean.TRUE.equals(VelocityConfig.MINIMESSAGE.get(Boolean.class)) ? "messages_minimessage.yml" : "messages.yml";
+        messagesTextFile = new TextFile(path, messagesFileName);
         discordTextFile = new TextFile(path, "discord.yml");
         aliasesTextFile = new TextFile(path, "aliases.yml");
         redisTextFile = new TextFile(path, "redis.yml");
@@ -253,13 +257,66 @@ public class CleanStaffChat {
         }
     }
 
+    /** Switches between messages.yml and messages_minimessage.yml after a reload changed the toggle. */
+    public void reloadMessagesFile() {
+        final String wanted = Boolean.TRUE.equals(VelocityConfig.MINIMESSAGE.get(Boolean.class)) ? "messages_minimessage.yml" : "messages.yml";
+        if (wanted.equals(messagesFileName)) return;
+        if (messagesTextFile != null) messagesTextFile.dispose();
+        messagesFileName = wanted;
+        messagesTextFile = new TextFile(path, messagesFileName);
+    }
+
     public void startJDA() {
+        if (!VelocityDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) return;
+        removeFallbackLogger();
+        final JdaBuilder builder = new JdaBuilder();
+        if (!builder.startJDA()) {
+            jda = null;
+            getLogger().error("Discord is enabled but the token in discord.yml is missing or invalid: "
+                    + "the plugin will run without Discord. Fix the token and use /screload or restart.");
+            return;
+        }
+        jda = builder;
+        updateJDATask();
+        syncDiscordListeners();
+        getLogger().info("Hooked into Discord successfully!");
+    }
+
+    public void stopJDA() {
+        if (jdaTask != null) {
+            jdaTask.cancel();
+            jdaTask = null;
+        }
+        if (jda != null) {
+            jda.shutdown();
+            jda = null;
+        }
+    }
+
+    /** Applies the current discord.yml/config.yml Discord settings after a reload, in both directions. */
+    public void reloadDiscord() {
+        stopJDA();
         if (VelocityDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) {
-            removeFallbackLogger();
-            jda = new JdaBuilder();
-            jda.startJDA();
-            updateJDATask();
-            getLogger().info("Hooked into Discord successfully!");
+            startJDA();
+        } else {
+            getLogger().info("Discord disabled by reload.");
+        }
+    }
+
+    /** Adds/removes the JDA listeners so they match the current module toggles. */
+    private void syncDiscordListeners() {
+        if (jda == null || jda.JdaWorker() == null) return;
+        for (ChannelListener listener : channelListeners) {
+            jda.JdaWorker().removeEventListener(listener);
+            if (DiscordBridge.isActive(listener.channel().settings.discordModule)) {
+                jda.JdaWorker().addEventListener(listener);
+            }
+        }
+        if (staffListDiscordListener != null) {
+            jda.JdaWorker().removeEventListener(staffListDiscordListener);
+            if (DiscordBridge.isActive(VelocityConfig.STAFFCHAT_DISCORD_MODULE)) {
+                jda.JdaWorker().addEventListener(staffListDiscordListener);
+            }
         }
     }
 
@@ -310,10 +367,10 @@ public class CleanStaffChat {
         }
     }
 
-    @SneakyThrows
     private void updateConfig() {
         if (container.getDescription().getVersion().isPresent() && (!container.getDescription().getVersion().get().equals(VelocityVersion.VERSION.get(String.class)))) {
             logger.info("Creating new §dconfigurations...");
+            try {
             YamlUpdater.create(new File(path + "/config.yml"), FileUtils.findFile("https://raw.githubusercontent.com/frafol/CleanStaffChat/refs/heads/main/velocity/src/main/resources/config.yml"))
                     .backup(true)
                     .update();
@@ -332,8 +389,20 @@ public class CleanStaffChat {
             YamlUpdater.create(new File(path + "/servers.yml"), FileUtils.findFile("https://raw.githubusercontent.com/frafol/CleanStaffChat/refs/heads/main/velocity/src/main/resources/servers.yml"))
                     .backup(true)
                     .update();
-            versionTextFile.getConfig().set("version", container.getDescription().getVersion().get());
-            versionTextFile.getConfig().save();
+            } catch (Exception exception) {
+                // Never block the enable on a network failure, and do not mark the
+                // version as updated: the update is retried on the next start.
+                logger.error("Could not download the updated configuration files ({}). "
+                        + "Keeping the current configurations; the update will be retried on the next start.",
+                        exception.toString());
+                return;
+            }
+            try {
+                versionTextFile.getConfig().set("version", container.getDescription().getVersion().get());
+                versionTextFile.getConfig().save();
+            } catch (Exception exception) {
+                logger.error("Could not save version.yml ({}).", exception.toString());
+            }
             loadFiles();
         }
     }
@@ -374,10 +443,9 @@ public class CleanStaffChat {
         registerCommand(channelEntry.aliases.mute, labels -> new ChannelMuteCommand(channelEntry));
         registerCommand(channelEntry.aliases.toggle, labels -> new ChannelToggleCommand(channelEntry));
         final ChannelListener listener = new ChannelListener(this, channelEntry);
+        channelListeners.add(listener);
         server.getEventManager().register(this, listener);
-        if (jda != null && DiscordBridge.isActive(channelEntry.settings.discordModule)) {
-            jda.JdaWorker().addEventListener(listener);
-        }
+        syncDiscordListeners();
     }
 
     private void registerStaffExtras() {
@@ -385,9 +453,8 @@ public class CleanStaffChat {
         registerCommand(VelocityCommandsConfig.STAFFCHAT_AFK, labels -> new it.frafol.cleanstaffchat.velocity.staffchat.commands.AFKCommand());
         server.getEventManager().register(this, new JoinListener(this));
         server.getEventManager().register(this, new ServerListener(this));
-        if (jda != null && DiscordBridge.isActive(VelocityConfig.STAFFCHAT_DISCORD_MODULE)) {
-            jda.JdaWorker().addEventListener(new StaffListDiscordListener(this));
-        }
+        staffListDiscordListener = new StaffListDiscordListener(this);
+        syncDiscordListeners();
     }
 
     private void registerCommand(VelocityCommandsConfig alias, java.util.function.Function<java.util.List<String>, com.velocitypowered.api.command.SimpleCommand> factory) {
@@ -409,7 +476,8 @@ public class CleanStaffChat {
     }
 
     private void updateJDATask() {
-        getServer().getScheduler().buildTask(this, () -> {
+        if (jdaTask != null) jdaTask.cancel();
+        jdaTask = getServer().getScheduler().buildTask(this, () -> {
             try {
                 updateJDA();
             } catch (LoginException e) {
@@ -420,22 +488,33 @@ public class CleanStaffChat {
 
     public void updateJDA() throws LoginException {
         if (!VelocityDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) return;
-        if (jda.getJda() == null) {
-            logger.error("Fatal error while updating JDA. Is Discord Bot configured correctly?");
+        if (jda == null || jda.getJda() == null) return;
+        final String activity = VelocityDiscordConfig.DISCORD_ACTIVITY.get(String.class);
+        final String activityType = VelocityDiscordConfig.DISCORD_ACTIVITY_TYPE.get(String.class);
+        if (activity == null || activity.isEmpty() || activityType == null || activityType.equalsIgnoreCase("NULL")) return;
+        net.dv8tion.jda.api.entities.Activity.ActivityType type;
+        try {
+            type = net.dv8tion.jda.api.entities.Activity.ActivityType.valueOf(activityType.trim().toUpperCase());
+        } catch (IllegalArgumentException exception) {
+            if (!activityWarningLogged) {
+                activityWarningLogged = true;
+                logger.warn("Unknown Discord activity_type '{}' in discord.yml, ignoring it.", activityType);
+            }
             return;
         }
-        String activity = VelocityDiscordConfig.DISCORD_ACTIVITY.get(String.class);
-        String activityType = VelocityDiscordConfig.DISCORD_ACTIVITY_TYPE.get(String.class);
-        if (activity.isEmpty() || activityType.equals("NULL")) return;
-        if (isPremiumVanish()) {
-            jda.getJda().getPresence().setActivity(net.dv8tion.jda.api.entities.Activity.of(net.dv8tion.jda.api.entities.Activity.ActivityType.valueOf
-                            (VelocityDiscordConfig.DISCORD_ACTIVITY_TYPE.get(String.class).toUpperCase()), activity
-                            .replace("%players%", String.valueOf(server.getAllPlayers().size() - VanishUtil.getVanishedPlayers().size()))));
-            return;
+        if (type == net.dv8tion.jda.api.entities.Activity.ActivityType.STREAMING) {
+            // JDA requires a stream URL for STREAMING; without one it throws.
+            if (!activityWarningLogged) {
+                activityWarningLogged = true;
+                logger.warn("Discord activity_type STREAMING needs a stream URL, which is not configured: using WATCHING instead.");
+            }
+            type = net.dv8tion.jda.api.entities.Activity.ActivityType.WATCHING;
         }
-        jda.getJda().getPresence().setActivity(net.dv8tion.jda.api.entities.Activity.of(net.dv8tion.jda.api.entities.Activity.ActivityType.valueOf
-                        (VelocityDiscordConfig.DISCORD_ACTIVITY_TYPE.get(String.class).toUpperCase()), activity
-                        .replace("%players%", String.valueOf(server.getAllPlayers().size()))));
+        final int players = isPremiumVanish()
+                ? server.getAllPlayers().size() - VanishUtil.getVanishedPlayers().size()
+                : server.getAllPlayers().size();
+        jda.getJda().getPresence().setActivity(net.dv8tion.jda.api.entities.Activity.of(type,
+                activity.replace("%players%", String.valueOf(players))));
     }
 
     public void autoUpdate() {

@@ -4,7 +4,6 @@ import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import it.frafol.cleanstaffchat.velocity.CleanStaffChat;
 import it.frafol.cleanstaffchat.velocity.enums.VelocityConfig;
-import it.frafol.cleanstaffchat.velocity.enums.VelocityDiscordConfig;
 import it.frafol.cleanstaffchat.velocity.enums.VelocityMessages;
 import it.frafol.cleanstaffchat.velocity.objects.Placeholder;
 import it.frafol.cleanstaffchat.velocity.objects.TextFile;
@@ -27,7 +26,10 @@ public class ReloadCommand implements SimpleCommand {
             return;
         }
         TextFile.reloadAll();
+        PLUGIN.reloadMessagesFile();
+        // Discord is restarted so enabling, disabling, token and module changes all apply.
+        // Module/alias registration itself still needs a restart.
+        PLUGIN.reloadDiscord();
         VelocityMessages.RELOADED.send(commandSource, new Placeholder("prefix", VelocityMessages.PREFIX.color()));
-        if (PLUGIN.getJda() == null && VelocityDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) PLUGIN.startJDA();
     }
 }

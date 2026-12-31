@@ -695,7 +695,7 @@ mvn -pl bungeecord -am clean package
 mvn -pl velocity -am clean package
 ~~~
 
-Use a JDK compatible with the compiler configuration of each module. The root POM and module POMs declare different Java source/target levels; check the Maven/JDK toolchain if compilation fails.
+CleanStaffChat 2.0.0 requires **Java 16 or newer** on every platform (Spigot, BungeeCord and Velocity modules all compile to Java 16; note that BungeeCord required only Java 11 up to 1.17.x). Use a JDK compatible with the compiler configuration of each module to build from source.
 
 ---
 

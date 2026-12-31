@@ -198,7 +198,7 @@ public class MuteChatCommand implements SimpleCommand {
         if (players == null) return;
 
         if (activated) {
-            if (server.equals("all")) {
+            if (server.equalsIgnoreCase("all")) {
                 for (Player player : players) {
                     VelocityMessages.MUTECHAT_ENABLED_BC.send(player,
                             new Placeholder("prefix", VelocityMessages.GLOBALPREFIX.color()),
@@ -222,7 +222,7 @@ public class MuteChatCommand implements SimpleCommand {
             return;
         }
 
-        if (server.equals("all")) {
+        if (server.equalsIgnoreCase("all")) {
             for (Player player : players) {
                 VelocityMessages.MUTECHAT_DISABLED_BC.send(player,
                         new Placeholder("prefix", VelocityMessages.GLOBALPREFIX.color()),

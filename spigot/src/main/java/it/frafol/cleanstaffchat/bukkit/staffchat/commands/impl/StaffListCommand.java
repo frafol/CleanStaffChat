@@ -1,7 +1,6 @@
 package it.frafol.cleanstaffchat.bukkit.staffchat.commands.impl;
 
 import com.google.common.collect.Lists;
-import de.myzelyam.api.vanish.VanishAPI;
 import it.frafol.cleanstaffchat.bukkit.CleanStaffChat;
 import it.frafol.cleanstaffchat.bukkit.enums.SpigotConfig;
 import it.frafol.cleanstaffchat.bukkit.enums.SpigotMessages;
@@ -16,7 +15,6 @@ import net.luckperms.api.model.user.User;
 import net.luckperms.api.node.types.InheritanceNode;
 import net.luckperms.api.query.QueryMode;
 import net.luckperms.api.query.QueryOptions;
-import net.thecommandcraft.vanishpp.Vanishpp;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -53,9 +51,7 @@ public class StaffListCommand extends CommandBase {
                 if (!players.hasPermission(SpigotConfig.STAFFLIST_SHOW_PERMISSION.get(String.class))) continue;
                 if (list.contains(players.getUniqueId())) continue;
                 if (SpigotConfig.STAFFLIST_BYPASS.get(Boolean.class) && players.hasPermission(SpigotConfig.STAFFLIST_BYPASS_PERMISSION.get(String.class))) continue;
-                if (plugin.isPremiumVanish() && VanishAPI.getInvisiblePlayers().contains(players.getUniqueId())) continue;
-                if (plugin.isSuperVanish() && VanishAPI.getInvisiblePlayers().contains(players.getUniqueId())) continue;
-                if (plugin.isVanishPP() && net.thecommandcraft.vanishpp.api.VanishAPI.get().isVanished(players.getUniqueId())) continue;
+                if (plugin.isVanished(players.getUniqueId())) continue;
                 list.add(players.getUniqueId());
             }
 
@@ -98,13 +94,13 @@ public class StaffListCommand extends CommandBase {
                     }
                     if (group1 == null || group2 == null) return 0;
                     if (group1.getWeight().isEmpty() || group2.getWeight().isEmpty()) return 0;
-                    return Integer.compare(group1.getWeight().getAsInt(), group2.getWeight().getAsInt());
+                    return Integer.compare(group2.getWeight().getAsInt(), group1.getWeight().getAsInt());
                 });
             }
 
             for (UUID uuids : list) {
                 Player players = plugin.getServer().getPlayer(uuids);
-                assert players != null;
+                if (players == null) continue;
                 User user = api.getUserManager().getUser(players.getUniqueId());
                 if (user == null) continue;
                 final String prefix = user.getCachedData().getMetaData().getPrefix();
@@ -112,7 +108,7 @@ public class StaffListCommand extends CommandBase {
                 Group group = api.getGroupManager().getGroup(user.getPrimaryGroup());
                 String isAFK = "";
                 if (PlayerCache.getAfk().contains(uuids)) {
-                    isAFK = SpigotMessages.STAFFLIST_AFK.get(String.class);
+                    isAFK = SpigotMessages.STAFFLIST_AFK.color();
                 }
                 if (group == null || group.getDisplayName() == null) {
                     user_prefix = Objects.requireNonNullElse(prefix, "");
@@ -121,7 +117,7 @@ public class StaffListCommand extends CommandBase {
                             .replace("%userprefix%", PlayerCache.color(user_prefix))
                             .replace("%usersuffix%", PlayerCache.color(user_suffix))
                             .replace("%player%", players.getName())
-                            .replace("%server%", "")
+                            .replace("%server%", "").replace("§7(§d§7)", "").replace("()", "")
                             .replace("%afk%", isAFK)
                             .replace("%prefix%", SpigotMessages.PREFIX.color()));
                     continue;
@@ -133,7 +129,7 @@ public class StaffListCommand extends CommandBase {
                         .replace("%usersuffix%", PlayerCache.color(user_suffix))
                         .replace("%player%", players.getName())
                         .replace("%afk%", isAFK)
-                        .replace("%server%", "")
+                        .replace("%server%", "").replace("§7(§d§7)", "").replace("()", "")
                         .replace("%prefix%", SpigotMessages.PREFIX.color()));
             }
             sender.sendMessage(SpigotMessages.LIST_FOOTER.color()
@@ -161,9 +157,7 @@ public class StaffListCommand extends CommandBase {
         for (Player players : plugin.getServer().getOnlinePlayers()) {
             if (!players.hasPermission(SpigotConfig.STAFFLIST_SHOW_PERMISSION.get(String.class))) continue;
             if (SpigotConfig.STAFFLIST_BYPASS.get(Boolean.class) && players.hasPermission(SpigotConfig.STAFFLIST_BYPASS_PERMISSION.get(String.class))) continue;
-            if (plugin.isPremiumVanish() && VanishAPI.getInvisiblePlayers().contains(players.getUniqueId())) continue;
-            if (plugin.isSuperVanish() && VanishAPI.getInvisiblePlayers().contains(players.getUniqueId())) continue;
-            if (plugin.isVanishPP() && net.thecommandcraft.vanishpp.api.VanishAPI.get().isVanished(players.getUniqueId())) continue;
+            if (plugin.isVanished(players.getUniqueId())) continue;
             list.add(players.getUniqueId());
         }
 
@@ -179,10 +173,13 @@ public class StaffListCommand extends CommandBase {
         if (SpigotConfig.SORTING_LIST_ENABLE.get(Boolean.class)) {
             List<UUID> sortedList = new ArrayList<>();
             for (String groups : SpigotConfig.SORTING_LIST.getStringList()) {
-                for (me.TechsCode.UltraPermissions.storage.objects.User user : api.getUsers()) {
-                    Optional<me.TechsCode.UltraPermissions.storage.objects.Group> group = api.getGroups().name(groups);
-                    if (group.isPresent() && user.getActiveGroups().contains(group.get())) {
-                        sortedList.add(user.getUuid());
+                Optional<me.TechsCode.UltraPermissions.storage.objects.Group> group = api.getGroups().name(groups);
+                if (group.isEmpty()) continue;
+                for (UUID uuid : list) {
+                    if (sortedList.contains(uuid)) continue;
+                    if (api.getUsers().uuid(uuid).isEmpty()) continue;
+                    if (api.getUsers().uuid(uuid).get().getActiveGroups().contains(group.get())) {
+                        sortedList.add(uuid);
                     }
                 }
             }
@@ -195,8 +192,8 @@ public class StaffListCommand extends CommandBase {
                 if (api.getUsers().uuid(o2).isEmpty()) return 0;
                 me.TechsCode.UltraPermissions.storage.objects.User user1 = api.getUsers().uuid(o1).get();
                 me.TechsCode.UltraPermissions.storage.objects.User user2 = api.getUsers().uuid(o2).get();
-                me.TechsCode.UltraPermissions.storage.objects.Group group1 = user1.getActiveGroups().bestToWorst().get(1);
-                me.TechsCode.UltraPermissions.storage.objects.Group group2 = user2.getActiveGroups().bestToWorst().get(1);
+                me.TechsCode.UltraPermissions.storage.objects.Group group1 = bestGroup(user1);
+                me.TechsCode.UltraPermissions.storage.objects.Group group2 = bestGroup(user2);
                 if (group1 == null || group2 == null) return 0;
                 return Integer.compare(group1.getPriority(), group2.getPriority());
             });
@@ -204,14 +201,14 @@ public class StaffListCommand extends CommandBase {
 
         for (UUID uuids : list) {
             Player players = plugin.getServer().getPlayer(uuids);
-            assert players != null;
+            if (players == null) continue;
             if (api.getUsers().uuid(players.getUniqueId()).isEmpty()) continue;
             me.TechsCode.UltraPermissions.storage.objects.User user = api.getUsers().uuid(players.getUniqueId()).get();
             String prefix = "";
             String suffix = "";
             if (user.getPrefix().isPresent()) prefix = user.getPrefix().get();
             if (user.getSuffix().isPresent()) suffix = user.getSuffix().get();
-            me.TechsCode.UltraPermissions.storage.objects.Group group = user.getActiveGroups().bestToWorst().get(1);
+            me.TechsCode.UltraPermissions.storage.objects.Group group = bestGroup(user);
             String isAFK = "";
             if (PlayerCache.getAfk().contains(uuids)) isAFK = SpigotMessages.STAFFLIST_AFK.color();
             if (group == null || group.getName() == null) {
@@ -221,7 +218,7 @@ public class StaffListCommand extends CommandBase {
                         .replace("%userprefix%", PlayerCache.color(user_prefix))
                         .replace("%usersuffix%", PlayerCache.color(user_suffix))
                         .replace("%player%", players.getName())
-                        .replace("%server%", "")
+                        .replace("%server%", "").replace("§7(§d§7)", "").replace("()", "")
                         .replace("%afk%", isAFK)
                         .replace("%prefix%", SpigotMessages.PREFIX.color()));
                 continue;
@@ -233,13 +230,20 @@ public class StaffListCommand extends CommandBase {
                     .replace("%usersuffix%", PlayerCache.color(user_suffix))
                     .replace("%player%", players.getName())
                     .replace("%afk%", isAFK)
-                    .replace("%server%", "")
+                    .replace("%server%", "").replace("§7(§d§7)", "").replace("()", "")
                     .replace("%prefix%", SpigotMessages.PREFIX.color()));
         }
         sender.sendMessage(SpigotMessages.LIST_FOOTER.color()
                 .replace("%prefix%", SpigotMessages.PREFIX.color())
                 .replace("%online%", String.valueOf(list.size())));
         return false;
+    }
+
+    private static me.TechsCode.UltraPermissions.storage.objects.Group bestGroup(
+            me.TechsCode.UltraPermissions.storage.objects.User user) {
+        final java.util.List<me.TechsCode.UltraPermissions.storage.objects.Group> groups =
+                user.getActiveGroups().bestToWorst();
+        return groups.isEmpty() ? null : groups.get(0);
     }
 
     private Optional<String> getHighestWeightGroup(User user) {

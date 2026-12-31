@@ -67,7 +67,6 @@ settings:
     adminchat_use_permission: "adminchat.use"
     adminchat_mute_permission: "adminchat.mute"
     adminchat_toggle_permission: "adminchat.toggle"
-    adminchat_afk_permission: "adminchat.afk"
 
   donorchat:
 
@@ -81,7 +80,6 @@ settings:
     donorchat_use_permission: "donorchat.use"
     donorchat_mute_permission: "donorchat.mute"
     donorchat_toggle_permission: "donorchat.toggle"
-    donorchat_afk_permission: "donorchat.afk"
     donorchat_cooldown_bypass_permission: "donorchat.bypass"
 
   stafflist:
@@ -125,7 +123,6 @@ modules:
   miniplaceholders_support: false
 
   premiumvanish_hook: true
-  supervanish_hook: true
 
   globalchat_mute_command_module: true
 
@@ -140,16 +137,12 @@ modules:
   staffchat_discord_switch_module: true
   staffchat_discord_afk_module: true
 
-  adminchat_switch_module: true
-  adminchat_afk_module: true
   adminchat_talk_module: true
   adminchat_mute_module: true
   adminchat_toggle_module: true
   adminchat_prefix_module: true
   adminchat_discord_module: true
 
-  donorchat_switch_module: true
-  donorchat_afk_module: true
   donorchat_talk_module: true
   donorchat_mute_module: true
   donorchat_toggle_module: true

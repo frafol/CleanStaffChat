@@ -33,19 +33,30 @@ public class ChannelListener extends ListenerAdapter {
         this.channel = channel;
     }
 
+    public ChatChannel channel() {
+        return channel;
+    }
+
     @Subscribe
     public void onChat(PlayerChatEvent event) {
         final Player player = event.getPlayer();
         final UUID uuid = player.getUniqueId();
         final String raw = event.getMessage();
 
+        // Exactly one channel owns the message: a prefix symbol wins over talk mode.
+        if (ChatChannel.resolveTarget(player, raw) != channel) return;
+
         final String symbol = channel.settings.prefixSymbol.get(String.class);
-        if (channel.settings.prefixModule.get(Boolean.class) && !symbol.isEmpty() && raw.startsWith(symbol)) {
-            if (!channel.canUse(player)) return;
+        if (channel.settings.prefixModule.get(Boolean.class) && symbol != null && !symbol.isEmpty() && raw.startsWith(symbol)) {
+            final String message = raw.substring(symbol.length());
+            if (message.isBlank()) {
+                denyUnlessWorkaround(event);
+                return;
+            }
             if (player.getCurrentServer().isEmpty()) return;
             if (rejectIfBlocked(event, player, false)) return;
             denyUnlessWorkaround(event);
-            ChannelMessenger.deliver(plugin, channel, player, raw.substring(symbol.length()));
+            ChannelMessenger.deliver(plugin, channel, player, message);
             return;
         }
 
@@ -103,7 +114,10 @@ public class ChannelListener extends ListenerAdapter {
     @Override
     public void onMessageReceived(@NotNull MessageReceivedEvent event) {
         if (plugin.getConfigTextFile() == null || plugin.getMessagesTextFile() == null) return;
-        if (!event.getChannel().getId().equalsIgnoreCase(channel.discord.channelId.get(String.class))) return;
+        if (!it.frafol.cleanstaffchat.velocity.objects.DiscordBridge.isActive(channel.settings.discordModule)) return;
+        final String channelId = channel.discord.channelId.get(String.class);
+        if (channelId == null || channelId.isBlank()) return;
+        if (!event.getChannel().getId().equalsIgnoreCase(channelId.trim())) return;
 
         final Message message = event.getMessage();
         final String content = message.getContentDisplay();
@@ -141,7 +155,7 @@ public class ChannelListener extends ListenerAdapter {
             ChannelMessenger.broadcastLocal(channel, channel.texts.fromDiscordFormat,
                     new Placeholder("user", event.getAuthor().getName()),
                     new Placeholder("username", username),
-                    new Placeholder("message", content),
+                    Placeholder.user("message", content),
                     new Placeholder("prefix", channel.prefix()));
         }
 

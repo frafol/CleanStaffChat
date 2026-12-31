@@ -19,8 +19,15 @@ public final class DiscordBridge {
 
     public static void send(BungeeDiscordConfig channelId, String embedTitle, BungeeDiscordConfig embedColor, String text) {
         final JDA jda = CleanStaffChat.getInstance().getJda();
-        if (jda == null) return;
-        final TextChannel channel = jda.getTextChannelById(channelId.get(String.class));
+        if (jda == null || text == null || text.isBlank()) return;
+        final String id = channelId.get(String.class);
+        if (id == null || id.isBlank() || !id.trim().chars().allMatch(Character::isDigit)) return;
+        final TextChannel channel;
+        try {
+            channel = jda.getTextChannelById(id.trim());
+        } catch (NumberFormatException | IllegalArgumentException exception) {
+            return;
+        }
         if (channel == null) return;
         if (BungeeDiscordConfig.USE_EMBED.get(Boolean.class)) {
             final EmbedBuilder embed = new EmbedBuilder();

@@ -27,8 +27,8 @@ public final class StaffNotifier {
     public static void announce(CleanStaffChat plugin, Player subject, SpigotMessages gameFormat,
                                 SpigotMessages discordFormat, SpigotConfig discordToggle, boolean skipHidden) {
 
-        final Affixes affixes = AffixResolver.resolve(subject);
-        if (affixes == null) return;
+        Affixes affixes = AffixResolver.resolve(subject);
+        if (affixes == null) affixes = Affixes.NONE;
 
         final ChatChannel staff = ChatChannel.STAFF;
         final String line = ChatFormat.apply(gameFormat.color(subject), staff.prefix(), subject.getName(), affixes);

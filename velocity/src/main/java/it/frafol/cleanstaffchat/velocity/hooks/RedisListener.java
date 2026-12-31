@@ -29,10 +29,18 @@ public class RedisListener {
                 return;
             }
             if (name.equals(channel.redisMuteChannel)) {
-                channel.setMuted(!channel.isMuted());
+                // Payload carries the new state ("set.<channel>.mute.true/false").
+                // Legacy payloads without a state fall back to toggling.
+                final String payload = event.getMessage();
+                if (payload.endsWith(".true")) channel.setMuted(true);
+                else if (payload.endsWith(".false")) channel.setMuted(false);
+                else channel.setMuted(!channel.isMuted());
                 return;
             }
         }
-        if (name.equals(STAFF_OTHER_CHANNEL) || name.equals(STAFF_AFK_CHANNEL)) ChannelMessenger.broadcastRedisLine(ChatChannel.STAFF, event.getMessage());
+        if (name.equals(STAFF_OTHER_CHANNEL) || name.equals(STAFF_AFK_CHANNEL)) {
+            ChannelMessenger.broadcastRedisLine(ChatChannel.STAFF, event.getMessage());
+            plugin.getServer().getConsoleCommandSource().sendMessage(ChannelMessenger.legacy(event.getMessage()));
+        }
     }
 }

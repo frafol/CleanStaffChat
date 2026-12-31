@@ -2,7 +2,6 @@ package it.frafol.cleanstaffchat.bukkit.staffchat.commands.impl;
 
 import it.frafol.cleanstaffchat.bukkit.CleanStaffChat;
 import it.frafol.cleanstaffchat.bukkit.enums.SpigotConfig;
-import it.frafol.cleanstaffchat.bukkit.enums.SpigotDiscordConfig;
 import it.frafol.cleanstaffchat.bukkit.enums.SpigotMessages;
 import it.frafol.cleanstaffchat.bukkit.objects.TextFile;
 import it.frafol.cleanstaffchat.bukkit.staffchat.commands.CommandBase;
@@ -30,9 +29,7 @@ public class ReloadCommand extends CommandBase {
         sender.sendMessage(SpigotMessages.RELOADED.color()
                 .replace("%prefix%", SpigotMessages.PREFIX.color()));
 
-        if (plugin.getJda() == null && SpigotDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) {
-            plugin.startJDA();
-        }
+        plugin.reloadDiscord();
 
         return false;
     }

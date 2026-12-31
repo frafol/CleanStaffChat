@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * Mutes or unmutes a channel for everybody. Each channel keeps its own mute state;
- * with RedisBungee the toggle is published so every proxy flips its own state.
+ * with RedisBungee the new state is published so every proxy applies the same state.
  */
 public class ChannelMuteCommand extends Command {
 
@@ -32,8 +32,11 @@ public class ChannelMuteCommand extends Command {
         }
 
         final boolean nowMuted = !channel.isMuted();
+        channel.setMuted(nowMuted);
         channel.reply(sender, nowMuted ? channel.texts.muted : channel.texts.unmuted);
-        if (ChannelMessenger.isRedisEnabled()) ChannelMessenger.publish(channel.redisMuteChannel, "set." + channel.name().toLowerCase() + ".mute");
-        else channel.setMuted(nowMuted);
+        if (ChannelMessenger.isRedisEnabled()) {
+            ChannelMessenger.publish(channel.redisMuteChannel,
+                    "set." + channel.name().toLowerCase() + ".mute." + nowMuted);
+        }
     }
 }

@@ -2,7 +2,6 @@ package it.frafol.cleanstaffchat.bungee.staffchat.commands;
 
 import it.frafol.cleanstaffchat.bungee.CleanStaffChat;
 import it.frafol.cleanstaffchat.bungee.enums.BungeeConfig;
-import it.frafol.cleanstaffchat.bungee.enums.BungeeDiscordConfig;
 import it.frafol.cleanstaffchat.bungee.enums.BungeeMessages;
 import it.frafol.cleanstaffchat.bungee.objects.TextFile;
 import net.md_5.bungee.api.CommandSender;
@@ -28,11 +27,8 @@ public class ReloadCommand extends Command {
         }
 
         TextFile.reloadAll();
+        plugin.reloadDiscord();
         sender.sendMessage(TextComponent.fromLegacy(BungeeMessages.RELOADED.color()
                 .replace("%prefix%", BungeeMessages.PREFIX.color())));
-
-        if (plugin.getJda() == null && BungeeDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) {
-            plugin.startJDA();
-        }
     }
 }

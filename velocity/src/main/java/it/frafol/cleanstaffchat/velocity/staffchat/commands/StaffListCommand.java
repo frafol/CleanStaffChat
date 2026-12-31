@@ -67,15 +67,6 @@ public class StaffListCommand implements SimpleCommand {
             }
         }
 
-        VelocityMessages.LIST_HEADER.send(invocation.source(),
-                new Placeholder("prefix", VelocityMessages.PREFIX.color()),
-                new Placeholder("online", String.valueOf(list.size())));
-
-        if (list.isEmpty()) {
-            VelocityMessages.LIST_NONE.send(invocation.source(),
-                    new Placeholder("prefix", VelocityMessages.PREFIX.color()));
-        }
-
         if (VelocityConfig.SORTING_LIST_ENABLE.get(Boolean.class)) {
             List<UUID> sortedList = new ArrayList<>();
             for (String groups : VelocityConfig.SORTING_LIST.getStringList()) {
@@ -90,7 +81,9 @@ public class StaffListCommand implements SimpleCommand {
                     }
                 }
             }
-            list.clear();
+            // Staff in groups not listed are appended, not dropped.
+            list.removeAll(sortedList);
+            sortedList.addAll(list);
             list = sortedList;
         } else if (VelocityConfig.SORTING.get(Boolean.class)) {
             list.sort((o1, o2) -> {
@@ -116,8 +109,17 @@ public class StaffListCommand implements SimpleCommand {
                     return 0;
                 }
 
-                return Integer.compare(group1.getWeight().getAsInt(), group2.getWeight().getAsInt());
+                return Integer.compare(group2.getWeight().getAsInt(), group1.getWeight().getAsInt());
             });
+        }
+
+        VelocityMessages.LIST_HEADER.send(invocation.source(),
+                new Placeholder("prefix", VelocityMessages.PREFIX.color()),
+                new Placeholder("online", String.valueOf(list.size())));
+
+        if (list.isEmpty()) {
+            VelocityMessages.LIST_NONE.send(invocation.source(),
+                    new Placeholder("prefix", VelocityMessages.PREFIX.color()));
         }
 
         if (VelocityRedis.REDIS_ENABLE.get(Boolean.class) && PLUGIN.getServer().getPluginManager().getPlugin("redisbungee").isPresent()) {

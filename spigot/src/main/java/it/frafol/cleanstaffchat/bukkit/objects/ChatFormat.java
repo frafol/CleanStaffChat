@@ -19,7 +19,9 @@ public final class ChatFormat {
                 .replace("%displayname%", affixes.displayName(name))
                 .replace("%userprefix%", affixes.coloredPrefix())
                 .replace("%usersuffix%", affixes.coloredSuffix())
-                .replace("%server%", "");
+                .replace("%server%", "")
+                .replace("%serverbefore%", "")
+                .replace("%from%", "");
     }
 
     /** Same replacements for the Discord side (colors stripped). */
@@ -28,6 +30,8 @@ public final class ChatFormat {
                 .replace("%user%", name)
                 .replace("%userprefix%", Placeholder.stripToDiscord(affixes.prefix()))
                 .replace("%usersuffix%", Placeholder.stripToDiscord(affixes.suffix()))
-                .replace("%server%", "");
+                .replace("%server%", "")
+                .replace("%serverbefore%", "")
+                .replace("%from%", "");
     }
 }

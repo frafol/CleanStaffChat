@@ -13,6 +13,7 @@ import java.util.Objects;
 public class TextFile {
 
     private final YamlFile yamlFile;
+    private final String key;
 
     private static final List<TextFile> list = Lists.newArrayList();
 
@@ -27,6 +28,9 @@ public class TextFile {
         }
         yamlFile = new YamlFile(configPath.toFile());
         yamlFile.load();
+        key = configPath.toAbsolutePath().normalize().toString();
+        // Re-enabling in the same JVM must not accumulate stale instances for the same file.
+        list.removeIf(other -> other.key.equals(key));
         list.add(this);
     }
 
@@ -40,6 +44,6 @@ public class TextFile {
     }
 
     public static void reloadAll() {
-        list.forEach(TextFile::reload);
+        new java.util.ArrayList<>(list).forEach(TextFile::reload);
     }
 }

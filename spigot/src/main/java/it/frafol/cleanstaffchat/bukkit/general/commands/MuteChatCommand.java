@@ -40,20 +40,22 @@ public class MuteChatCommand extends CommandBase {
             if (plugin.getServer().getPluginManager().getPlugin("LuckPerms") != null && commandSource instanceof Player) {
                 LuckPerms api = LuckPermsProvider.get();
                 User user = api.getUserManager().getUser(((Player) commandSource).getUniqueId());
-                if (user == null) return false;
-                final String prefix = user.getCachedData().getMetaData().getPrefix();
-                final String suffix = user.getCachedData().getMetaData().getSuffix();
-                user_prefix = prefix == null ? "" : prefix;
-                user_suffix = suffix == null ? "" : suffix;
+                if (user != null) {
+                    final String prefix = user.getCachedData().getMetaData().getPrefix();
+                    final String suffix = user.getCachedData().getMetaData().getSuffix();
+                    user_prefix = prefix == null ? "" : prefix;
+                    user_suffix = suffix == null ? "" : suffix;
+                }
             } else if (plugin.getServer().getPluginManager().getPlugin("UltraPermissions") != null && commandSource instanceof Player) {
                 final UltraPermissionsAPI ultraPermissionsAPI = UltraPermissions.getAPI();
                 final UserList userList = ultraPermissionsAPI.getUsers();
-                if (userList.uuid(((Player) commandSource).getUniqueId()).isEmpty()) return false;
-                final me.TechsCode.UltraPermissions.storage.objects.User ultraPermissionsUser = userList.uuid(((Player) commandSource).getUniqueId()).get();
-                final Optional<String> ultraPermissionsUserPrefix = ultraPermissionsUser.getPrefix();
-                final Optional<String> ultraPermissionsUserSuffix = ultraPermissionsUser.getSuffix();
-                user_prefix = ultraPermissionsUserPrefix.orElse("");
-                user_suffix = ultraPermissionsUserSuffix.orElse("");
+                if (userList.uuid(((Player) commandSource).getUniqueId()).isPresent()) {
+                    final me.TechsCode.UltraPermissions.storage.objects.User ultraPermissionsUser = userList.uuid(((Player) commandSource).getUniqueId()).get();
+                    final Optional<String> ultraPermissionsUserPrefix = ultraPermissionsUser.getPrefix();
+                    final Optional<String> ultraPermissionsUserSuffix = ultraPermissionsUser.getSuffix();
+                    user_prefix = ultraPermissionsUserPrefix.orElse("");
+                    user_suffix = ultraPermissionsUserSuffix.orElse("");
+                }
             }
             if (PlayerCache.getMutedservers().contains("all")) {
                 PlayerCache.getMutedservers().remove("all");
@@ -85,11 +87,20 @@ public class MuteChatCommand extends CommandBase {
         if (plugin.getServer().getPluginManager().getPlugin("LuckPerms") != null && commandSource instanceof Player) {
             final LuckPerms api = LuckPermsProvider.get();
             final User user = api.getUserManager().getUser(((Player) commandSource).getUniqueId());
-            if (user == null) return;
-            final String prefix = user.getCachedData().getMetaData().getPrefix();
-            final String suffix = user.getCachedData().getMetaData().getSuffix();
-            user_prefix = prefix == null ? "" : prefix;
-            user_suffix = suffix == null ? "" : suffix;
+            if (user != null) {
+                final String prefix = user.getCachedData().getMetaData().getPrefix();
+                final String suffix = user.getCachedData().getMetaData().getSuffix();
+                user_prefix = prefix == null ? "" : prefix;
+                user_suffix = suffix == null ? "" : suffix;
+            }
+        } else if (plugin.getServer().getPluginManager().getPlugin("UltraPermissions") != null && commandSource instanceof Player) {
+            final UserList userList = UltraPermissions.getAPI().getUsers();
+            if (userList.uuid(((Player) commandSource).getUniqueId()).isPresent()) {
+                final me.TechsCode.UltraPermissions.storage.objects.User ultraPermissionsUser =
+                        userList.uuid(((Player) commandSource).getUniqueId()).get();
+                user_prefix = ultraPermissionsUser.getPrefix().orElse("");
+                user_suffix = ultraPermissionsUser.getSuffix().orElse("");
+            }
         }
         Collection<? extends Player> players;
         if (SpigotConfig.MUTECHAT_BC_ALL.get(Boolean.class)) players = plugin.getServer().getOnlinePlayers();

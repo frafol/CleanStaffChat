@@ -48,7 +48,16 @@ public final class ChannelMessenger {
      * @return false when the message was rejected
      */
     public static boolean deliver(CleanStaffChat plugin, ChatChannel channel, Player player, String message) {
+        if (message == null || message.isBlank()) return false;
         if (channel.isMuted()) {
+            channel.reply(player, channel.texts.mutedError);
+            return false;
+        }
+
+        // Punishment mute (LiteBans/LibertyBans) blocks donor chat on every path:
+        // prefix symbol, talk mode and command all end up here. Other channels and
+        // global chat are not checked here.
+        if (channel == ChatChannel.DONOR && plugin.isMuted(player)) {
             channel.reply(player, channel.texts.mutedError);
             return false;
         }
@@ -84,7 +93,7 @@ public final class ChannelMessenger {
     private static Placeholder[] placeholders(ChatChannel channel, String name, String server, Affixes affixes, String message) {
         return new Placeholder[]{
                 new Placeholder("user", name),
-                new Placeholder("message", message),
+                Placeholder.user("message", message),
                 new Placeholder("displayname", affixes.displayName(name)),
                 new Placeholder("userprefix", affixes.coloredPrefix()),
                 new Placeholder("usersuffix", affixes.coloredSuffix()),
@@ -134,12 +143,13 @@ public final class ChannelMessenger {
         }
     }
 
-    /** Delivers a line received through Redis: server restrictions were already applied by the sender's proxy. */
+    /** Delivers a line received through Redis, respecting blocked servers like the local broadcast. */
     public static void broadcastRedisLine(ChatChannel channel, String line) {
         final String permission = channel.settings.usePermission.get(String.class);
         final Component component = legacy(line);
         for (Player recipient : CleanStaffChat.getInstance().getServer().getAllPlayers()) {
-            if (recipient.hasPermission(permission) && !channel.isHidden(recipient.getUniqueId())) {
+            if (recipient.hasPermission(permission) && !channel.isHidden(recipient.getUniqueId())
+                    && !channel.isBlocked(recipient)) {
                 recipient.sendMessage(component);
             }
         }

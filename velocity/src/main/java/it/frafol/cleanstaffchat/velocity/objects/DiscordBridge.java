@@ -26,7 +26,14 @@ public final class DiscordBridge {
     public static void send(VelocityDiscordConfig channelId, String embedTitle, VelocityDiscordConfig embedColor, String text) {
         final JDA jda = jda();
         if (jda == null) return;
-        final TextChannel channel = jda.getTextChannelById(channelId.get(String.class));
+        final String id = channelId.get(String.class);
+        if (id == null || id.isBlank()) return;
+        final TextChannel channel;
+        try {
+            channel = jda.getTextChannelById(id.trim());
+        } catch (NumberFormatException exception) {
+            return;
+        }
         if (channel == null) return;
         if (VelocityDiscordConfig.USE_EMBED.get(Boolean.class)) {
             final EmbedBuilder embed = new EmbedBuilder();
@@ -37,6 +44,7 @@ public final class DiscordBridge {
             channel.sendMessageEmbeds(embed.build()).queue();
             return;
         }
+        if (text == null || text.isEmpty()) return;
         channel.sendMessage(text).queue();
     }
 

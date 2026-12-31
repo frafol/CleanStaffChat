@@ -47,6 +47,11 @@ public class TextFile {
         yamlFile.load();
     }
 
+    /** Stops tracking this file, so reloadAll no longer reloads it. */
+    public void dispose() {
+        list.remove(this);
+    }
+
     public static void reloadAll() {
         list.forEach(TextFile::reload);
     }

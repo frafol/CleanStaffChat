@@ -47,6 +47,10 @@ public class JoinListener implements Listener {
     public void handle(@NotNull PlayerDisconnectEvent event) {
         final ProxiedPlayer player = event.getPlayer();
         PlayerCache.getAfk().remove(player.getUniqueId());
+        for (ChatChannel channel : ChatChannel.values()) {
+            channel.setTalking(player.getUniqueId(), false);
+            channel.setHidden(player.getUniqueId(), false);
+        }
 
         if (player.getServer() == null) return;
         if (!BungeeConfig.STAFF_QUIT_MESSAGE.get(Boolean.class)) return;

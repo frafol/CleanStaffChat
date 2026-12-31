@@ -7,7 +7,6 @@ import it.frafol.cleanstaffchat.bungee.channel.ChannelListener;
 import it.frafol.cleanstaffchat.bungee.channel.ChannelMuteCommand;
 import it.frafol.cleanstaffchat.bungee.channel.ChannelToggleCommand;
 import it.frafol.cleanstaffchat.bungee.channel.ChatChannel;
-import it.frafol.cleanstaffchat.bungee.objects.DiscordBridge;
 import it.frafol.cleanstaffchat.bungee.enums.*;
 import it.frafol.cleanstaffchat.bungee.general.commands.MuteChatCommand;
 import it.frafol.cleanstaffchat.bungee.hooks.RedisListener;
@@ -34,9 +33,9 @@ import net.kyori.adventure.platform.bungeecord.BungeeAudiences;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
 import net.md_5.bungee.api.plugin.Command;
 import net.md_5.bungee.api.plugin.Plugin;
+import net.md_5.bungee.api.scheduler.ScheduledTask;
 import org.simpleyaml.configuration.file.YamlFile;
 import ru.vyarus.yaml.updater.YamlUpdater;
-import ru.vyarus.yaml.updater.util.FileUtils;
 
 import java.io.File;
 import java.io.IOException;
@@ -44,6 +43,7 @@ import java.io.InputStream;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -51,6 +51,11 @@ import java.util.concurrent.TimeUnit;
 public class CleanStaffChat extends Plugin {
 
     private JDA jda;
+    private String discordToken;
+    private ScheduledTask jdaTask;
+    private boolean activityWarningShown;
+    private final List<ChannelListener> channelListeners = new ArrayList<>();
+    private ListChatListener staffListListener;
 
     @Getter
     public BungeeAudiences bungeeAudiences;
@@ -220,6 +225,7 @@ public class CleanStaffChat extends Plugin {
             getLogger().info("§7Metrics loaded §asuccessfully§7!");
         }
 
+        syncDiscordListeners();
         getProxy().registerChannel("cleansc:cancel");
         getLogger().info("§7Plugin successfully §denabled§7!");
     }
@@ -276,8 +282,10 @@ public class CleanStaffChat extends Plugin {
     public void onDisable() {
         getLogger().info("§7Deleting §dinstances§7...");
 
+        if (jdaTask != null) jdaTask.cancel();
         if (jda != null) {
             jda.shutdownNow();
+            jda = null;
         }
 
         instance = null;
@@ -288,19 +296,75 @@ public class CleanStaffChat extends Plugin {
     }
 
     public void startJDA() {
-        if (BungeeDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) {
+        if (!BungeeDiscordConfig.DISCORD_ENABLED.get(Boolean.class) || jda != null) return;
 
-            try {
-                disableFallbackLogger();
-                jda = JDABuilder.createDefault(BungeeDiscordConfig.DISCORD_TOKEN.get(String.class)).enableIntents(GatewayIntent.MESSAGE_CONTENT).build();
-            } catch (ExceptionInInitializerError | RuntimeException e) {
-                getLogger().severe("Invalid Discord configuration, please check your discord.yml file.");
-                getLogger().severe("Make sure you are not using any strange forks (like Aegis).");
-                return;
+        final String token = BungeeDiscordConfig.DISCORD_TOKEN.get(String.class);
+        if (token == null || token.isBlank()) {
+            getLogger().severe("Discord is enabled but the token in discord.yml is empty, Discord hook skipped.");
+            return;
+        }
+
+        try {
+            disableFallbackLogger();
+            jda = JDABuilder.createDefault(token).enableIntents(GatewayIntent.MESSAGE_CONTENT).build();
+            discordToken = token;
+        } catch (ExceptionInInitializerError | RuntimeException e) {
+            jda = null;
+            getLogger().severe("Invalid Discord configuration, please check your discord.yml file.");
+            getLogger().severe("Make sure you are not using any strange forks (like Aegis).");
+            return;
+        }
+
+        updateJDATask();
+        syncDiscordListeners();
+        getLogger().info("§7Hooked into Discord §dsuccessfully§7!");
+    }
+
+    private void stopJDA() {
+        if (jdaTask != null) {
+            jdaTask.cancel();
+            jdaTask = null;
+        }
+        if (jda != null) {
+            jda.shutdownNow();
+            jda = null;
+        }
+        discordToken = null;
+    }
+
+    /**
+     * Applies discord.yml changes after /screload: starts Discord when it was enabled,
+     * stops it (inbound and outbound) when it was disabled, restarts it when the token
+     * changed, and (re)registers the Discord listeners according to the module toggles.
+     */
+    public void reloadDiscord() {
+        if (!BungeeDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) {
+            stopJDA();
+            return;
+        }
+        final String token = BungeeDiscordConfig.DISCORD_TOKEN.get(String.class);
+        if (jda != null && token != null && !token.equals(discordToken)) stopJDA();
+        if (jda == null) startJDA();
+        else syncDiscordListeners();
+    }
+
+    private void syncDiscordListeners() {
+        if (jda == null) return;
+        for (ChannelListener listener : channelListeners) {
+            jda.removeEventListener(listener);
+        }
+        if (staffListListener != null) jda.removeEventListener(staffListListener);
+        if (!BungeeDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) return;
+
+        for (int i = 0; i < channelListeners.size(); i++) {
+            final ChatChannel channel = ChatChannel.values()[i];
+            if (channel.isEnabled() && channel.settings.discordModule.get(Boolean.class)) {
+                jda.addEventListener(channelListeners.get(i));
             }
-
-            updateJDATask();
-            getLogger().info("§7Hooked into Discord §dsuccessfully§7!");
+        }
+        // Staff list on Discord only needs its own module and channel id, not the staffchat one.
+        if (staffListListener != null && BungeeConfig.STAFFLIST_MODULE.get(Boolean.class)) {
+            jda.addEventListener(staffListListener);
         }
     }
 
@@ -349,32 +413,44 @@ public class CleanStaffChat extends Plugin {
         }
     }
 
-    @SneakyThrows
     private void updateConfig() {
-        if (!getDescription().getVersion().equals(BungeeVersion.VERSION.get(String.class))) {
+        if (getDescription().getVersion().equals(BungeeVersion.VERSION.get(String.class))) return;
 
-            getLogger().info("§7Creating new §dconfigurations§7...");
-            YamlUpdater.create(new File(getDataFolder().toPath() + "/config.yml"), FileUtils.findFile("https://raw.githubusercontent.com/frafol/CleanStaffChat/refs/heads/main/bungeecord/src/main/resources/config.yml"))
-                    .backup(true)
-                    .update();
-            YamlUpdater.create(new File(getDataFolder().toPath() + "/messages.yml"), FileUtils.findFile("https://raw.githubusercontent.com/frafol/CleanStaffChat/refs/heads/main/bungeecord/src/main/resources/messages.yml"))
-                    .backup(true)
-                    .update();
-            YamlUpdater.create(new File(getDataFolder().toPath() + "/discord.yml"), FileUtils.findFile("https://raw.githubusercontent.com/frafol/CleanStaffChat/refs/heads/main/bungeecord/src/main/resources/discord.yml"))
-                    .backup(true)
-                    .update();
-            YamlUpdater.create(new File(getDataFolder().toPath() + "/redis.yml"), FileUtils.findFile("https://raw.githubusercontent.com/frafol/CleanStaffChat/refs/heads/main/bungeecord/src/main/resources/redis.yml"))
-                    .backup(true)
-                    .update();
-            YamlUpdater.create(new File(getDataFolder().toPath() + "/aliases.yml"), FileUtils.findFile("https://raw.githubusercontent.com/frafol/CleanStaffChat/refs/heads/main/bungeecord/src/main/resources/aliases.yml"))
-                    .backup(true)
-                    .update();
-            YamlUpdater.create(new File(getDataFolder().toPath() + "/servers.yml"), FileUtils.findFile("https://raw.githubusercontent.com/frafol/CleanStaffChat/refs/heads/main/bungeecord/src/main/resources/servers.yml"))
-                    .backup(true)
-                    .update();
+        getLogger().info("§7Creating new §dconfigurations§7...");
+        final String[] files = {"config.yml", "messages.yml", "discord.yml", "redis.yml", "aliases.yml", "servers.yml"};
+        try {
+            for (String file : files) {
+                updateConfigFile(file);
+            }
+        } catch (Exception exception) {
+            // Never block enabling because of the config update: keep the existing files
+            // and do not mark the version as updated, so it is retried on the next start.
+            getLogger().severe("Could not update configuration files, keeping the existing ones: " + exception.getMessage());
+            return;
+        }
+        try {
             versionTextFile.getConfig().set("version", getDescription().getVersion());
             versionTextFile.getConfig().save();
-            loadFiles();
+        } catch (IOException exception) {
+            getLogger().severe("Could not save version.yml: " + exception.getMessage());
+            return;
+        }
+        loadFiles();
+    }
+
+    /** Merges new keys from the bundled default file; no network access involved. */
+    private void updateConfigFile(String fileName) throws IOException {
+        final File target = new File(getDataFolder(), fileName);
+        if (!target.exists()) return;
+        final File bundled = new File(getDataFolder(), fileName + ".bundled");
+        try (InputStream in = getClass().getClassLoader().getResourceAsStream(fileName)) {
+            if (in == null) throw new IOException("Bundled " + fileName + " not found in the jar");
+            Files.copy(in, bundled.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+        try {
+            YamlUpdater.create(target, bundled).backup(true).update();
+        } finally {
+            Files.deleteIfExists(bundled.toPath());
         }
     }
 
@@ -391,17 +467,18 @@ public class CleanStaffChat extends Plugin {
     }
 
     private void registerChannel(ChatChannel channel) {
-        if (!channel.isEnabled()) return;
+        if (!channel.isEnabled()) {
+            channelListeners.add(new ChannelListener(this, channel));
+            return;
+        }
 
         registerCommand(channel.aliases.main, labels -> new ChannelCommand(this, channel, labels));
         registerCommand(channel.aliases.mute, labels -> new ChannelMuteCommand(channel, labels));
         registerCommand(channel.aliases.toggle, labels -> new ChannelToggleCommand(channel, labels));
 
         final ChannelListener listener = new ChannelListener(this, channel);
+        channelListeners.add(listener);
         getProxy().getPluginManager().registerListener(this, listener);
-        if (jda != null && DiscordBridge.isActive(channel.settings.discordModule)) {
-            jda.addEventListener(listener);
-        }
     }
 
     private void registerStaffExtras() {
@@ -431,10 +508,7 @@ public class CleanStaffChat extends Plugin {
         }
 
         getProxy().getPluginManager().registerCommand(this, new it.frafol.cleanstaffchat.bungee.staffchat.commands.StaffListCommand());
-
-        if (jda != null && DiscordBridge.isActive(BungeeConfig.STAFFCHAT_DISCORD_MODULE)) {
-            jda.addEventListener(new ListChatListener(this));
-        }
+        staffListListener = new ListChatListener(this);
     }
 
     private void loadFiles() {
@@ -450,36 +524,44 @@ public class CleanStaffChat extends Plugin {
     }
 
     private void updateJDATask() {
-        getProxy().getScheduler().schedule(this, this::updateJDA, 1L, 30L, TimeUnit.SECONDS);
+        if (jdaTask != null) jdaTask.cancel();
+        jdaTask = getProxy().getScheduler().schedule(this, this::updateJDA, 1L, 30L, TimeUnit.SECONDS);
     }
 
     public void updateJDA() {
 
-        if (!BungeeDiscordConfig.DISCORD_ENABLED.get(Boolean.class)) {
+        if (!BungeeDiscordConfig.DISCORD_ENABLED.get(Boolean.class) || jda == null) {
             return;
         }
 
-        if (jda == null) {
-            getLogger().severe("Fatal error while updating JDA. Please report this error to https://dsc.gg/futuredevelopment.");
+        final String activity = BungeeDiscordConfig.DISCORD_ACTIVITY.get(String.class);
+        final String activityType = BungeeDiscordConfig.DISCORD_ACTIVITY_TYPE.get(String.class);
+        if (activity == null || activity.isEmpty() || activityType == null || activityType.equalsIgnoreCase("NULL")) return;
+
+        Activity.ActivityType type;
+        try {
+            type = Activity.ActivityType.valueOf(activityType.toUpperCase());
+        } catch (IllegalArgumentException exception) {
+            if (!activityWarningShown) {
+                activityWarningShown = true;
+                getLogger().warning("Invalid Discord activity type in discord.yml: " + activityType);
+            }
             return;
         }
-
-        String activity = BungeeDiscordConfig.DISCORD_ACTIVITY.get(String.class);
-        String activityType = BungeeDiscordConfig.DISCORD_ACTIVITY_TYPE.get(String.class);
-        if (activity.isEmpty() || activityType.equals("NULL")) return;
-
-        if (isPremiumVanish()) {
-            jda.getPresence().setActivity(Activity.of(Activity.ActivityType.valueOf
-                            (BungeeDiscordConfig.DISCORD_ACTIVITY_TYPE.get(String.class).toUpperCase()),
-                    BungeeDiscordConfig.DISCORD_ACTIVITY.get(String.class)
-                            .replace("%players%", String.valueOf(getProxy().getOnlineCount() - BungeeVanishAPI.getInvisiblePlayers().size()))));
-            return;
+        if (type == Activity.ActivityType.STREAMING) {
+            // Streaming activities require a URL, which discord.yml does not provide.
+            if (!activityWarningShown) {
+                activityWarningShown = true;
+                getLogger().warning("Discord activity type STREAMING needs a URL and is not supported, using PLAYING instead.");
+            }
+            type = Activity.ActivityType.PLAYING;
         }
 
-        jda.getPresence().setActivity(Activity.of(Activity.ActivityType.valueOf
-                        (BungeeDiscordConfig.DISCORD_ACTIVITY_TYPE.get(String.class).toUpperCase()),
-                BungeeDiscordConfig.DISCORD_ACTIVITY.get(String.class)
-                        .replace("%players%", String.valueOf(getProxy().getOnlineCount()))));
+        final int online = isPremiumVanish()
+                ? getProxy().getOnlineCount() - BungeeVanishAPI.getInvisiblePlayers().size()
+                : getProxy().getOnlineCount();
+        jda.getPresence().setActivity(Activity.of(type,
+                activity.replace("%players%", String.valueOf(online))));
     }
 
     public void autoUpdate() {

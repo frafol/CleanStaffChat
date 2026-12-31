@@ -187,23 +187,26 @@ public class MuteChatCommand extends Command implements TabExecutor {
 
         String user_prefix = "";
         String user_suffix = "";
-        if (ProxyServer.getInstance().getPluginManager().getPlugin("LuckPerms") != null) {
+        // Console has no LuckPerms/UltraPermissions user: broadcast with empty affixes.
+        if (commandSource instanceof ProxiedPlayer player
+                && ProxyServer.getInstance().getPluginManager().getPlugin("LuckPerms") != null) {
             final LuckPerms api = LuckPermsProvider.get();
-            final User user = api.getUserManager().getUser(((ProxiedPlayer) commandSource).getUniqueId());
-            if (user == null) return;
-            final String prefix = user.getCachedData().getMetaData().getPrefix();
-            final String suffix = user.getCachedData().getMetaData().getSuffix();
-            user_prefix = prefix == null ? "" : prefix;
-            user_suffix = suffix == null ? "" : suffix;
-        } else if (ProxyServer.getInstance().getPluginManager().getPlugin("UltraPermissions") != null) {
+            final User user = api.getUserManager().getUser(player.getUniqueId());
+            if (user != null) {
+                final String prefix = user.getCachedData().getMetaData().getPrefix();
+                final String suffix = user.getCachedData().getMetaData().getSuffix();
+                user_prefix = prefix == null ? "" : prefix;
+                user_suffix = suffix == null ? "" : suffix;
+            }
+        } else if (commandSource instanceof ProxiedPlayer player
+                && ProxyServer.getInstance().getPluginManager().getPlugin("UltraPermissions") != null) {
             final UltraPermissionsAPI ultraPermissionsAPI = UltraPermissionsBungee.getAPI();
             final UserList userList = ultraPermissionsAPI.getUsers();
-            if (userList.uuid(((ProxiedPlayer) commandSource).getUniqueId()).isEmpty()) return;
-            final me.TechsCode.UltraPermissions.storage.objects.User ultraPermissionsUser = userList.uuid(((ProxiedPlayer) commandSource).getUniqueId()).get();
-            final Optional<String> ultraPermissionsUserPrefix = ultraPermissionsUser.getPrefix();
-            final Optional<String> ultraPermissionsUserSuffix = ultraPermissionsUser.getSuffix();
-            user_prefix = ultraPermissionsUserPrefix.orElse("");
-            user_suffix = ultraPermissionsUserSuffix.orElse("");
+            if (userList.uuid(player.getUniqueId()).isPresent()) {
+                final me.TechsCode.UltraPermissions.storage.objects.User ultraPermissionsUser = userList.uuid(player.getUniqueId()).get();
+                user_prefix = ultraPermissionsUser.getPrefix().orElse("");
+                user_suffix = ultraPermissionsUser.getSuffix().orElse("");
+            }
         }
 
         Collection<ProxiedPlayer> players;
@@ -211,7 +214,7 @@ public class MuteChatCommand extends Command implements TabExecutor {
         else players = CleanStaffChat.getInstance().getProxy().getPlayers().stream().filter(player -> player.hasPermission(BungeeConfig.STAFFCHAT_USE_PERMISSION.get(String.class)) && !(ChatChannel.STAFF.isHidden(player.getUniqueId())) && !CleanStaffChat.getInstance().isInBlockedStaffChatServer(player)).toList();
 
         if (activated) {
-            if (server.equals("all")) {
+            if (server.equalsIgnoreCase("all")) {
                 for (ProxiedPlayer player : players) {
                     player.sendMessage(TextComponent.fromLegacy(BungeeMessages.MUTECHAT_ENABLED_BC.color()
                             .replace("%prefix%", BungeeMessages.GLOBALPREFIX.color())
@@ -235,7 +238,7 @@ public class MuteChatCommand extends Command implements TabExecutor {
             return;
         }
 
-        if (server.equals("all")) {
+        if (server.equalsIgnoreCase("all")) {
             for (ProxiedPlayer player : players) {
                 player.sendMessage(TextComponent.fromLegacy(BungeeMessages.MUTECHAT_DISABLED_BC.color()
                         .replace("%prefix%", BungeeMessages.GLOBALPREFIX.color())

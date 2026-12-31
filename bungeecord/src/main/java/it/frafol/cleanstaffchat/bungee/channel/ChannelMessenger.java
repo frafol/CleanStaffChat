@@ -43,6 +43,15 @@ public final class ChannelMessenger {
      * @return false when the message was rejected
      */
     public static boolean deliver(CleanStaffChat plugin, ChatChannel channel, ProxiedPlayer player, String message) {
+        if (message == null || message.isBlank()) return false;
+
+        // Donor chat respects LiteBans/LibertyBans mutes, whatever entry point was used
+        // (prefix symbol, talk mode or /dc command). Other channels are staff-only.
+        if (channel.hasCooldown() && plugin.isMuted(player)) {
+            channel.reply(player, channel.texts.mutedError);
+            return false;
+        }
+
         if (channel.isMuted()) {
             channel.reply(player, channel.texts.mutedError);
             return false;
@@ -72,6 +81,7 @@ public final class ChannelMessenger {
 
     /** Delivers a message written from the console. */
     public static void deliverFromConsole(ChatChannel channel, CommandSender console, String message) {
+        if (message == null || message.isBlank()) return;
         final String line = dispatch(channel, BungeeConfig.CONSOLE_PREFIX.get(String.class), "",
                 channel.texts.consoleFormat.color(), Affixes.NONE, message);
         if (!isRedisEnabled()) console.sendMessage(TextComponent.fromLegacy(line));

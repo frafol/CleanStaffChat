@@ -8,8 +8,25 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 
 @Getter
-public class Placeholder { private final String key;private final String value;
-    public Placeholder(String key, String value) {this.key = "%" + key + "%";this.value = value;
+public class Placeholder {
+    private final String key;
+    private final String value;
+    /** True for player-written content, which must never be parsed as MiniMessage. */
+    private final boolean userContent;
+
+    public Placeholder(String key, String value) {
+        this(key, value, false);
+    }
+
+    private Placeholder(String key, String value, boolean userContent) {
+        this.key = "%" + key + "%";
+        this.value = value;
+        this.userContent = userContent;
+    }
+
+    /** A placeholder holding text written by a player (or a Discord user). */
+    public static Placeholder user(String key, String value) {
+        return new Placeholder(key, value, true);
     }
 
     public static String stripToDiscord(String input) {

@@ -37,7 +37,7 @@ public enum SpigotMessages {
     MUTECHAT_DISABLED("messages.globalchat.mutechat_disabled"),
     MUTECHAT_ENABLED_BC("messages.globalchat.mutechat_enabled_broadcast"),
     MUTECHAT_DISABLED_BC("messages.globalchat.mutechat_disabled_broadcast"),
-    MUTECHAT_USAGE("messages.globalchat.mutechat_usage"),
+    MUTECHAT_USAGE("messages.globalchat.usage"),
 
     STAFFCHAT_MUTED_ERROR_DISCORD("messages.chat_muted_error_discord"),
     STAFFCHAT_MUTED_ERROR("messages.chat_muted_error"),
@@ -60,7 +60,6 @@ public enum SpigotMessages {
 
     COLOR_CODES("messages.deny_color_codes"),
 
-    CONSOLE_PREFIX("settings.console_name"),
 
     ARGUMENTS("messages.staffchat.arguments"),
     ADMINARGUMENTS("messages.adminchat.arguments"),

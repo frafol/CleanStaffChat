@@ -29,7 +29,7 @@ public enum VelocityMessages {
     DONORCHAT_CONSOLE_FORMAT("messages.donorchat.donorchat_console_format"),
 
     GLOBALPREFIX("messages.globalchat.prefix"),
-    MUTECHAT_USAGE("messages.globalchat.mutechat_usage"),
+    MUTECHAT_USAGE("messages.globalchat.usage"),
     MUTECHAT_ENABLED("messages.globalchat.mutechat_enabled"),
     MUTECHAT_DISABLED("messages.globalchat.mutechat_disabled"),
     MUTECHAT_ENABLED_BC("messages.globalchat.mutechat_enabled_broadcast"),
@@ -65,8 +65,6 @@ public enum VelocityMessages {
     STAFF_QUIT_MESSAGE_FORMAT("messages.staffchat.staff_quit_message_format"),
 
     COLOR_CODES("messages.deny_color_codes"),
-
-    CONSOLE_PREFIX("settings.console_name"),
 
     ARGUMENTS("messages.staffchat.arguments"),
     ADMINARGUMENTS("messages.adminchat.arguments"),
@@ -138,11 +136,12 @@ public enum VelocityMessages {
 
     public void send(CommandSource commandSource, Placeholder... placeholders) {
 
-        if (ChatUtil.getString(this).isEmpty()) {
+        final String raw = ChatUtil.getString(this);
+        if (raw == null || raw.isEmpty()) {
             return;
         }
 
-        if (!VelocityConfig.MINIMESSAGE.get(Boolean.class)) {
+        if (!Boolean.TRUE.equals(VelocityConfig.MINIMESSAGE.get(Boolean.class)) || Boolean.TRUE.equals(VelocityConfig.MINIPLACEHOLDERS.get(Boolean.class))) {
             commandSource.sendMessage(LegacyComponentSerializer.legacy('§').deserialize(
                     ChatUtil.getFormattedString(commandSource,this, placeholders)));
             return;

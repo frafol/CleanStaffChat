@@ -74,10 +74,6 @@
             <url>https://repo.spicord.org/</url>
         </repository>
         <repository>
-            <id>arim-mvn-agpl3</id>
-            <url>https://mvn-repo.arim.space/affero-gpl3/</url>
-        </repository>
-        <repository>
             <id>william278-repo</id>
             <url>https://repo.william278.net/releases/</url>
         </repository>
@@ -138,9 +134,9 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>space.arim.libertybans</groupId>
+            <groupId>org.libertybans</groupId>
             <artifactId>bans-api</artifactId>
-            <version>1.1.2</version>
+            <version>1.2.0-M1</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

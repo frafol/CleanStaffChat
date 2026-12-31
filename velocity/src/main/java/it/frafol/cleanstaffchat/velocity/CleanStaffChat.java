@@ -52,7 +52,7 @@ import java.util.concurrent.TimeUnit;
 @Plugin(
         id = "cleanstaffchat",
         name = "CleanStaffChat",
-        version = "1.17.8",
+        version = "1.17.9",
         dependencies = {@Dependency(id = "redisbungee", optional = true), @Dependency(id = "unsignedvelocity", optional = true), @Dependency(id = "signedvelocity", optional = true), @Dependency(id = "spicord", optional = true), @Dependency(id = "leaf", optional = true), @Dependency(id = "miniplaceholders", optional = true), @Dependency(id = "clientcatcher", optional = true)},
         url = "github.com/frafol",
         authors = "frafol"
@@ -279,7 +279,7 @@ public class CleanStaffChat {
     private void UpdateChecker() {
         if (container.getDescription().getVersion().isEmpty()) return;
         new UpdateCheck(this).getVersion(version -> {
-            if (Integer.parseInt(container.getDescription().getVersion().get().replace(".", "")) < Integer.parseInt(version.replace(".", ""))) {
+            if (compareVersions(container.getDescription().getVersion().get(), version) < 0) {
                 if (VelocityConfig.AUTO_UPDATE.get(Boolean.class) && !updated) {
                     autoUpdate();
                     return;
@@ -290,10 +290,30 @@ public class CleanStaffChat {
                     logger.warn("There is a new update available, download it on SpigotMC!");
                 }
             }
-            if (Integer.parseInt(container.getDescription().getVersion().get().replace(".", "")) > Integer.parseInt(version.replace(".", ""))) {
+            if (compareVersions(container.getDescription().getVersion().get(), version) > 0) {
                 logger.warn("You are using a development version, please report any bugs!");
             }
         });
+    }
+
+    /** Compares dotted versions numerically ("2.0.0" is newer than "1.17.9"). */
+    static int compareVersions(String first, String second) {
+        final String[] a = first.split("\\.");
+        final String[] b = second.split("\\.");
+        for (int i = 0; i < Math.max(a.length, b.length); i++) {
+            final int left = i < a.length ? versionPart(a[i]) : 0;
+            final int right = i < b.length ? versionPart(b[i]) : 0;
+            if (left != right) return Integer.compare(left, right);
+        }
+        return 0;
+    }
+
+    private static int versionPart(String part) {
+        try {
+            return Integer.parseInt(part.replaceAll("\\D", ""));
+        } catch (NumberFormatException exception) {
+            return 0;
+        }
     }
 
     @SneakyThrows

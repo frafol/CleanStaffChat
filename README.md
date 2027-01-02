@@ -14,8 +14,6 @@ The project includes three platform-specific implementations:
 
 Most features are modular and can be enabled, disabled and configured through YAML files.
 
-> This README documents the code in the **2.0.0** branch/tag. Some features depend on the selected platform or optional third-party plugins; those requirements are described below.
-
 ---
 
 ## Contents
@@ -146,23 +144,11 @@ The repository is a Maven multi-module project:
 | **velocity** | Velocity API | Plugin installed on a Velocity proxy |
 | **universal** | Shared Maven module | Project build/support module |
 
-The Spigot plugin metadata declares Bukkit API version **1.13** and explicitly declares **Folia support**. Actual compatibility with a specific Minecraft version, server fork or proxy build should be checked against the runtime APIs in use. Proxy-specific features are not available in the standalone Spigot implementation.
-
-### Which build should I use?
-
-- **Standalone server:** use the Spigot build.
-- **BungeeCord network:** install the BungeeCord build on the proxy. Install the Spigot build on backend servers only when using the compatibility workaround described below.
-- **Velocity network:** install the Velocity build on the proxy. Install the Spigot build on backend servers only when using the compatibility workaround described below.
-
-Do not install multiple CleanStaffChat platform builds into the same server or proxy process.
-
----
-
 ## Installation
 
 ### Spigot, Paper and Folia
 
-1. Download the Spigot build of CleanStaffChat 2.0.0.
+1. Download CleanStaffChat.
 2. Place the JAR in the server's **plugins/** directory.
 3. Start or restart the server.
 4. Open the generated **plugins/CleanStaffChat/** directory.
@@ -173,7 +159,7 @@ The plugin creates its configuration files on first startup.
 
 ### BungeeCord
 
-1. Download the BungeeCord build.
+1. Download CleanStaffChat.
 2. Place the JAR in the proxy's **plugins/** directory.
 3. Restart the proxy.
 4. Configure the generated files in **plugins/CleanStaffChat/**.
@@ -181,7 +167,7 @@ The plugin creates its configuration files on first startup.
 
 ### Velocity
 
-1. Download the Velocity build.
+1. Download CleanStaffChat.
 2. Place the JAR in the proxy's **plugins/** directory.
 3. Restart Velocity.
 4. Configure the files in CleanStaffChat's data directory.

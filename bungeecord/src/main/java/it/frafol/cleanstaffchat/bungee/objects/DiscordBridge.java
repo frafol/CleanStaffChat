@@ -25,7 +25,7 @@ public final class DiscordBridge {
         final TextChannel channel;
         try {
             channel = jda.getTextChannelById(id.trim());
-        } catch (NumberFormatException | IllegalArgumentException exception) {
+        } catch (IllegalArgumentException exception) {
             return;
         }
         if (channel == null) return;

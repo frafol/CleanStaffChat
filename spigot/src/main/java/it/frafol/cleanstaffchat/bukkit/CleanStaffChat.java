@@ -64,6 +64,7 @@ public class CleanStaffChat extends JavaPlugin {
     @Getter
     private static CleanStaffChat instance;
 
+    public boolean updated = false;
     private JDA jda;
 
     private TextFile configTextFile;
